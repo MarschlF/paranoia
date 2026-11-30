@@ -34,6 +34,7 @@ const UTILITY = [
   { name: 'Power Infusion',  classes: ['Priest'] },
 ];
 const ARMOR = { Stoff: ['Mage', 'Priest', 'Warlock'], Leder: ['DH', 'Druid', 'Monk', 'Rogue'], Kette: ['Evoker', 'Hunter', 'Shaman'], Platte: ['DK', 'Paladin', 'Warrior'] };
+const ROLE_TAG = { Tank: 'Tank', Healer: 'Heal', mDD: 'Melee', rDD: 'Range' };
 const ROLE_ORDER = { Tank: 0, Healer: 1, mDD: 2, rDD: 3 };
 
 export function render(root) {
@@ -236,8 +237,9 @@ export function render(root) {
 
   // ── Zeichnen ──────────────────────────────────────────────
   const chip = (p, small = false) => `
-    <div class="comp-chip ${small ? 'small' : ''} ${p.offspec ? 'is-offspec' : ''}" draggable="true" data-drag="${esc(p.id)}" data-click="${esc(p.id)}" style="--cls:${clsColor(p.klasse)}" title="${esc(p.spec || '')} ${esc(CLASSES[p.klasse]?.name || '')}${p.offspec ? ' (Offspec in diesem Setup)' : ''}">
-      ${specImg(p, small ? 18 : 22)}<span class="nm">${esc(p.name)}</span>${p.offspec ? `<span class="os-tag">${esc(p.rolle === 'Healer' ? 'Heal' : p.rolle)}</span>` : ''}
+    <div class="comp-chip ${small ? 'small' : 'frame'} ${p.offspec ? 'is-offspec' : ''}" draggable="true" data-drag="${esc(p.id)}" data-click="${esc(p.id)}" style="--cls:${clsColor(p.klasse)}" title="${esc(p.spec || '')} ${esc(CLASSES[p.klasse]?.name || '')}${p.offspec ? ' (Offspec in diesem Setup)' : ''}">
+      ${small ? `${specImg(p, 18)}<span class="nm">${esc(p.name)}</span>${p.offspec ? `<span class="os-tag">${esc(p.rolle === 'Healer' ? 'Heal' : p.rolle)}</span>` : ''}`
+        : `${specImg(p, 34)}<span class="tx"><span class="nm">${esc(p.name)}</span><span class="sub">${esc(p.spec || '')} · ${esc(CLASSES[p.klasse]?.name || '')}</span></span>${p.offspec ? '<span class="os-tag">Offspec</span>' : ''}<span class="rl rl-${esc(p.rolle)}">${ROLE_TAG[p.rolle] || ''}</span>`}
     </div>`;
 
   function draw() {
@@ -281,7 +283,7 @@ export function render(root) {
       <div class="card comp-group ${target === k ? 'is-target' : ''}" data-drop="${k}">
         <div class="comp-group-head" data-target="${k}" title="Anklicken: neue Spieler landen in dieser Gruppe">Gruppe ${k.slice(1)} <span>${l[k].length}/5</span></div>
         ${l[k].map(eff).filter(Boolean).map(p => chip(p)).join('')}
-        ${'<div class="comp-slot"></div>'.repeat(Math.max(0, GROUP_SIZE - l[k].length))}
+        ${'<div class="comp-slot">+ frei</div>'.repeat(Math.max(0, GROUP_SIZE - l[k].length))}
       </div>`).join('');
     const bench = l.bench.map(eff).filter(Boolean);
     $('[data-bench-count]').textContent = bench.length ? `(${bench.length})` : '';
@@ -313,6 +315,7 @@ export function render(root) {
     $('[data-side]').innerHTML = `
       <div class="card card-pad">
         <div class="comp-section-title">Rollen</div>
+        <div class="comp-rolebar">${roleRows.map(([lb, n], i) => `<i class="rb-${['Tank','Healer','mDD','rDD'][i]}" style="width:${sel.length ? n / sel.length * 100 : 0}%" title="${lb}: ${n}"></i>`).join('')}</div>
         ${roleRows.map(([lb, n, t]) => `<div class="side-row"><span>${lb}</span><span class="${t != null && n !== t ? 'warn' : ''}">${n}${t != null ? ` / ${t}` : ''}</span></div>`).join('')}
       </div>
       <div class="card card-pad">
