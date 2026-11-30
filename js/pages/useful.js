@@ -109,14 +109,15 @@ function renderAddons(body, actions) {
     actions.querySelector('[data-add]').onclick = () => editAddon(null);
   }
   let list = null;
+  const SHARE = `<div class="addon-share">💡 <span><b>Du möchtest dein UI oder ein Profil teilen?</b> Schick den Import-String (WeakAura, ElvUI, Plater …) mit einer kurzen Beschreibung einfach einem Offi auf Discord, wir stellen es hier für alle rein.</span></div>`;
   const draw = () => {
     if (!list) return;
     const items = list.filter(a => a.id !== ONB);
     if (!items.length) {
-      body.innerHTML = `<div class="empty"><div class="big">🧩</div>Noch keine Addons eingetragen.${auth.isOfficer ? '<br><span class="muted">Oben rechts „+ Addon / Profil“.</span>' : ''}</div>`;
+      body.innerHTML = SHARE + `<div class="empty"><div class="big">🧩</div>Noch keine Addons eingetragen.${auth.isOfficer ? '<br><span class="muted">Oben rechts „+ Addon / Profil“.</span>' : ''}</div>`;
       return;
     }
-    body.innerHTML = Object.entries(CATS).map(([k, c]) => {
+    body.innerHTML = SHARE + Object.entries(CATS).map(([k, c]) => {
       const group = items.filter(a => (a.cat || 'empfohlen') === k).sort((a, b) => a.name.localeCompare(b.name));
       if (!group.length) return '';
       return `<section class="addon-sec">

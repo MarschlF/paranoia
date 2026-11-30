@@ -2339,3 +2339,7 @@ button.hi-ci { padding: 0; border: 0; cursor: pointer; }
   .comp-chip.frame { gap: 7px; padding-right: 6px; }
   .comp-chip.frame .spec-img { width: 30px; height: 30px; }
 }
+
+/* Nützliches → Addons: Hinweis zum Einreichen eigener Profile */
+.addon-share { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 18px; border-radius: var(--radius-sm); background: var(--gold-dim); border-left: 3px solid var(--gold); color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.addon-share b { color: var(--text); }
