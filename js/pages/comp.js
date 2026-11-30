@@ -237,7 +237,7 @@ export function render(root) {
 
   // ── Zeichnen ──────────────────────────────────────────────
   const chip = (p, small = false) => `
-    <div class="comp-chip ${small ? 'small' : 'frame'} ${p.offspec ? 'is-offspec' : ''}" draggable="true" data-drag="${esc(p.id)}" data-click="${esc(p.id)}" style="--cls:${clsColor(p.klasse)}" title="${esc(p.spec || '')} ${esc(CLASSES[p.klasse]?.name || '')}${p.offspec ? ' (Offspec in diesem Setup)' : ''}">
+    <div class="comp-chip ${small ? 'small' : `frame rl-${esc(p.rolle)}`} ${p.offspec ? 'is-offspec' : ''}" draggable="true" data-drag="${esc(p.id)}" data-click="${esc(p.id)}" style="--cls:${clsColor(p.klasse)}" title="${esc(p.spec || '')} ${esc(CLASSES[p.klasse]?.name || '')}${p.offspec ? ' (Offspec in diesem Setup)' : ''}">
       ${small ? `${specImg(p, 18)}<span class="nm">${esc(p.name)}</span>${p.offspec ? `<span class="os-tag">${esc(p.rolle === 'Healer' ? 'Heal' : p.rolle)}</span>` : ''}`
         : `${specImg(p, 34)}<span class="tx"><span class="nm">${esc(p.name)}</span><span class="sub">${esc(p.spec || '')} · ${esc(CLASSES[p.klasse]?.name || '')}</span></span>${p.offspec ? '<span class="os-tag">Offspec</span>' : ''}<span class="rl rl-${esc(p.rolle)}">${ROLE_TAG[p.rolle] || ''}</span>`}
     </div>`;

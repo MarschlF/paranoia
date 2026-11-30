@@ -788,7 +788,9 @@ td.today-col { background: rgba(92,242,168,.04); }
 
 /* Comp: Gruppen & Ersatzbank */
 .comp-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (min-width: 1700px) { .comp-groups { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* 4 Gruppen nebeneinander nur, wenn die Mitte wirklich Platz hat (nicht nach Fensterbreite) */
+.comp-main { container-type: inline-size; }
+@container (min-width: 980px) { .comp-groups { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .comp-groups { grid-template-columns: minmax(0, 1fr); } }
 .comp-group { padding: 10px; display: flex; flex-direction: column; gap: 5px; transition: border-color .15s, box-shadow .15s; }
 .comp-group.is-target { border-color: var(--violet); box-shadow: 0 0 0 1px var(--violet-dim) inset; }
@@ -2327,3 +2329,13 @@ button.hi-ci { padding: 0; border: 0; cursor: pointer; }
 .comp-slot { height: 46px; display: grid; place-items: center; font-size: 12.5px; color: var(--text-3); background: #141821; border-color: #2c3342; border-radius: 6px; }
 .comp-rolebar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--surface-3); margin-bottom: 10px; }
 .comp-rolebar i { display: block; background: var(--rc); }
+
+/* Raid-Frames: Name hat Vorrang. Rolle zusätzlich als Farbkante rechts; in schmalen Gruppen nur die Kante */
+.comp-group { container: grp / inline-size; }
+.comp-chip.frame { border-right: 3px solid var(--rc, transparent); }
+.comp-chip.frame .nm { font-size: 14px; }
+@container grp (max-width: 250px) {
+  .comp-chip.frame .rl, .comp-chip.frame .os-tag { display: none; }
+  .comp-chip.frame { gap: 7px; padding-right: 6px; }
+  .comp-chip.frame .spec-img { width: 30px; height: 30px; }
+}
