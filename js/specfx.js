@@ -914,26 +914,24 @@ R['Paladin-Protection'] = ({ ctx, w, h, ix, iy, col }) => {
   };
 };
 
-// Discipline: Penance – abwechselnd Licht- und Schattengeschosse auf ein Ziel, Atonement heilt zurück ins Icon
+// Discipline: Power Word: Barrier – leuchtende Kuppel mit Wabenmuster baut sich auf, Lichtpunkte steigen darin auf
 R['Priest-Discipline'] = ({ ctx, w, h, ix, iy, col }) => {
-  const P = pool(); let last = -1, shot = -1, pulse = 0; const SHADOW = '#b07cff';
+  const P = pool(), em = emitter();
   return (t, dt) => {
-    const { n, k } = cyc(t, 2.2), tx = w - 30, ty = h / 2;
+    const cx = w * .8, cy = h + 6, R0 = Math.min(w * .22, h * .95), up = ease(t / .7), r = R0 * up;
     ctx.globalCompositeOperation = 'lighter';
-    if (n !== last) { last = n; shot = -1; }
-    const sn = Math.floor(k / .22);
-    if (k < .9 && sn !== shot) { shot = sn; const c = sn % 2 ? SHADOW : col;
-      P.add({ x: ix + 18, y: iy, c, l: .25, d: (ctx, p, kk, al) => { const f = ease(kk), x = lerp(ix + 18, tx, f), y = lerp(iy, ty, f) - Math.sin(f * Math.PI) * (sn % 2 ? -10 : 10);
-        dot(ctx, c, x, y, 14, 1); dot(ctx, '#ffffff', x, y, 4, 1); for (let j = 1; j < 6; j++) { const ff = Math.max(0, f - j * .05); dot(ctx, c, lerp(ix + 18, tx, ff), lerp(iy, ty, ff) - Math.sin(ff * Math.PI) * (sn % 2 ? -10 : 10), 8 - j, .7 - j * .12); }
-        if (kk > .95 && !p.hit) { p.hit = 1; for (let j = 0; j < 10; j++) { const a = rnd(0, TAU); P.add({ x: tx, y: ty, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, drag: 5, l: .35, s: 1.8, c, d: streak(6) }); }
-          P.add({ x: tx, y: ty, l: .4, s: 4, grow: 4, c, d: ring(2) }); } } }); }
-    if (k > 1.05 && k < 1.6) { if (Math.random() < dt * 30) P.add({ x: tx + rnd(-6, 6), y: ty + rnd(-6, 6), vx: rnd(-60, 0), vy: rnd(-80, 80), l: 1.6, s: 2.4, c: '#fff2c2', seek: [ix, iy], sp: 200, turn: 3, reach: 16,
-      onReach: () => { pulse = 1; } }); }
-    dot(ctx, col, tx, ty, 26, .3 + (k < 1 ? .3 : 0));
-    pulse = Math.max(0, pulse - dt * 3);
+    const g = ctx.createRadialGradient(cx, cy, r * .5, cx, cy, r); g.addColorStop(0, rgba(col, .05)); g.addColorStop(.85, rgba(col, .35)); g.addColorStop(1, rgba('#ffffff', .6));
+    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, TAU); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, TAU); ctx.clip();
+    ctx.strokeStyle = rgba(col, .4); ctx.lineWidth = 1;
+    for (let y = -6; y < 1; y++) for (let x = -7; x < 8; x++) { const hx = cx + x * 13 + (y % 2 ? 6.5 : 0), hy = cy + y * 11, d = Math.hypot(hx - cx, hy - cy) / r;
+      ctx.globalAlpha = (.35 + .4 * Math.sin(t * 3 - d * 6)) * up; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + Math.PI / 6; ctx.lineTo(hx + Math.cos(a) * 6.5, hy + Math.sin(a) * 6.5); } ctx.closePath(); ctx.stroke(); }
+    const sh = ((t * .6) % 1.4) - .2; ctx.globalAlpha = .4; ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - r + sh * 2 * r, cy - r, 6, r); ctx.restore();
+    ctx.globalAlpha = .9 * up; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.shadowColor = col; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, TAU); ctx.stroke(); ctx.shadowBlur = 0;
+    em(14, dt, () => { const a = rnd(Math.PI * 1.1, Math.PI * 1.9), rr = rnd(0, r * .9); P.add({ x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr * .5, vy: rnd(-30, -16), l: 1, s: rnd(1.6, 2.6), c: pick([col, '#ffffff']) }); });
     P.run(ctx, dt);
-    ctx.globalAlpha = .7 + pulse * .3; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6 + pulse; ctx.shadowColor = col; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(ix, iy, 31 + pulse * 3, 0, TAU); ctx.stroke(); ctx.shadowBlur = 0;
-    dot(ctx, col, ix, iy, 34 + pulse * 10, .35 + pulse * .4);
+    ctx.globalAlpha = .8; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.setLineDash([3, 4]); ctx.lineDashOffset = -t * 20; ctx.beginPath(); ctx.moveTo(ix + 22, iy); ctx.quadraticCurveTo((ix + cx) / 2, iy - 18, cx - r * .6, cy - r * .7); ctx.stroke(); ctx.setLineDash([]);
+    dot(ctx, col, ix, iy, 34, .4 + .1 * Math.sin(t * 3));
   };
 };
 
@@ -958,25 +956,27 @@ R['Warrior-Arms'] = ({ ctx, w, h, ix, iy, col }) => {
   };
 };
 
-// Fury: Wutflammen steigen von unten auf, Enrage-Puls am Icon, Bloodthirst-Einschläge mit Blutspritzern
+// Fury: Rampage mit zwei Äxten – Äxte schlagen abwechselnd von links und rechts ein, Funken und Blut
 R['Warrior-Fury'] = ({ ctx, w, h, ix, iy, col }) => {
-  const P = pool(), em = emitter(); let last = -1;
-  const tongues = Array.from({ length: 9 }, (_, i) => ({ x: (i + .5) / 9, ph: rnd(0, TAU), hgt: rnd(.35, .6) }));
+  const P = pool(); let hitN = -1;
+  const axe = (ctx) => { ctx.fillStyle = '#5a3a1a'; ctx.fillRect(-2, -4, 4, 34);
+    const g = ctx.createLinearGradient(-14, -6, 4, -6); g.addColorStop(0, '#f4f6ff'); g.addColorStop(1, '#8a92a8'); ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(2, -4); ctx.quadraticCurveTo(-16, -14, -16, 4); ctx.quadraticCurveTo(-10, 4, 2, 10); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = col; ctx.fillRect(-2, 20, 4, 3); };
   return (t, dt) => {
-    const beat = Math.pow(Math.abs(Math.sin(t * 3.2)), 8), up = ease(t / .6);
+    const { k } = cyc(t, 1.6), hn = Math.floor(k / .22), tx = w * .76, ty = h * .55;
     ctx.globalCompositeOperation = 'lighter';
-    tongues.forEach(tg => { const x = tg.x * w, H = h * tg.hgt * up * (.8 + .2 * Math.sin(t * 7 + tg.ph)) * (1 + beat * .3), sway = Math.sin(t * 5 + tg.ph) * 6;
-      const g = ctx.createLinearGradient(0, h, 0, h - H); g.addColorStop(0, rgba(col, .7)); g.addColorStop(.6, rgba('#ff8a3a', .45)); g.addColorStop(1, rgba('#ffd070', 0));
-      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 16, h); ctx.quadraticCurveTo(x - 10 + sway, h - H * .5, x + sway * 1.5, h - H); ctx.quadraticCurveTo(x + 10 + sway, h - H * .5, x + 16, h); ctx.fill(); });
-    em(24, dt, () => P.add({ x: rnd(0, w), y: h, vx: rnd(-10, 10), vy: rnd(-80, -40), l: rnd(.6, 1.1), s: rnd(1.6, 2.8), c: pick([col, '#ffb060']) }));
-    const { n, k } = cyc(t, 1.4);
-    if (n !== last && k > .2) { last = n; const x = w * .62 + rnd(0, w * .25), y = rnd(16, h - 22);
-      P.add({ x, y, l: .45, s: 6, grow: 4, c: col, d: ring(3) });
-      for (let i = 0; i < 16; i++) { const a = rnd(0, TAU), sp = rnd(60, 160); P.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ay: 260, drag: 1.5, l: rnd(.4, .7), s: rnd(2, 3.2), c: '#d4142a' }); } }
+    if (k < .88) { const side = hn % 2 ? 1 : -1, sk = (k % .22) / .22, sw = ease(clamp(sk / .55));
+      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.translate(tx + side * 26, ty + 26); ctx.scale(-side, 1); ctx.rotate(lerp(-1.6, .35, sw)); ctx.globalAlpha = 1 - clamp((sk - .7) / .3);
+      ctx.shadowColor = col; ctx.shadowBlur = 12; ctx.translate(0, -34); ctx.scale(1.45, 1.45); axe(ctx); ctx.restore(); ctx.shadowBlur = 0;
+      if (hn !== hitN && sk > .5) { hitN = hn;
+        for (let i = 0; i < 12; i++) { const a = rnd(-Math.PI, 0), sp = rnd(70, 170); P.add({ x: tx, y: ty, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 3, l: .35, s: 1.8, c: '#ffe0a0', d: streak(6) }); }
+        for (let i = 0; i < 8; i++) P.add({ x: tx, y: ty, vx: rnd(-90, 90), vy: rnd(-120, -30), ay: 300, l: .6, s: rnd(2, 3), c: '#d4142a' });
+        P.add({ x: tx, y: ty, l: .3, s: 5, grow: 4, c: col, d: ring(2.5) }); } }
+    if (k >= .88) hitN = -1;
     P.run(ctx, dt);
-    const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .4, w / 2, h / 2, w * .6); vg.addColorStop(0, rgba(col, 0)); vg.addColorStop(1, rgba(col, .18 + beat * .25));
-    ctx.globalAlpha = 1; ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
-    dot(ctx, col, ix, iy, 34 + beat * 12, .4 + beat * .45);
+    const beat = Math.pow(Math.abs(Math.sin(t * 3.4)), 8);
+    dot(ctx, col, ix, iy, 34 + beat * 10, .4 + beat * .4);
   };
 };
 
