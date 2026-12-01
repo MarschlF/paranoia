@@ -350,28 +350,6 @@ R['Druid-Feral'] = ({ ctx, w, h, ix, iy, col }) => {
     dot(ctx, col, ix, iy, 30, .3 + bell(k, 0, .3) * .4);
   };
 };
-// Guardian: Bärenstampfer – Druckwelle, Erdbrocken, Ironfur-Schild ums Icon
-R['Druid-Guardian'] = ({ ctx, w, h, ix, iy, col }) => {
-  const P = pool(); let last = -1, shake = 0;
-  return (t, dt) => {
-    const { n, k } = cyc(t, 1.5), x = w * .7, y = h - 6;
-    if (n !== last && k > .05) { last = n; shake = 1;
-      P.add({ x, y, l: .9, s: 10, grow: 6, flat: .28, c: col, d: ring(3) }); P.add({ x, y, l: .7, s: 8, grow: 4, flat: .28, c: '#fff0d8', d: ring(1.4) });
-      for (let i = 0; i < 16; i++) P.add({ x: x + rnd(-14, 14), y, vx: rnd(-90, 90), vy: rnd(-170, -70), ay: 420, l: rnd(.5, .9), s: rnd(2.5, 4.5), r: rnd(0, 3), vr: rnd(-8, 8), c: '#8a5a2a',
-        d: shape((ctx, p) => { ctx.fillStyle = mix('#6b4423', col, .4); ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .8); }) });
-      for (let i = 0; i < 8; i++) P.add({ x: x + rnd(-30, 30), y: y - 2, vx: rnd(-40, 40), vy: rnd(-20, -6), drag: 2, l: 1, s: rnd(8, 12), grow: 1.4, c: '#6b5038', al: .4 }); }
-    shake = Math.max(0, shake - dt * 5);
-    ctx.save(); ctx.translate(rnd(-1, 1) * shake * 3, rnd(-1, 1) * shake * 2);
-    ctx.globalCompositeOperation = 'lighter';
-    dot(ctx, col, x, y, 46, shake * .6);
-    P.run(ctx, dt);
-    ctx.restore();
-    const arm = .5 + .5 * Math.sin(t * 2);
-    ctx.globalAlpha = .6; ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.shadowColor = col; ctx.shadowBlur = 12;
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(ix, iy, 29 + i * 4, -1.2 + i * .15 + arm * .2, 1.2 - i * .15 + arm * .2); ctx.stroke(); }
-    ctx.shadowBlur = 0;
-  };
-};
 // Resto Druid: Efflorescence-Blüte am Boden, treibende Blätter, Lifebloom am Icon
 R['Druid-Restoration'] = ({ ctx, w, h, ix, iy, col }) => {
   const P = pool(), em = emitter(), em2 = emitter();
@@ -595,60 +573,8 @@ R['Monk-Mistweaver'] = ({ ctx, w, h, ix, iy, col }) => {
     dot(ctx, col, ix, iy, 32, .3 + .1 * Math.sin(t * 3));
   };
 };
-// Windwalker: Fists of Fury – Serie von Schlägen mit Druckringen, Windstreifen
-R['Monk-Windwalker'] = ({ ctx, w, h, ix, iy, col }) => {
-  const P = pool(), em = emitter(); let hit = -1;
-  return (t, dt) => {
-    ctx.globalCompositeOperation = 'lighter';
-    em(20, dt, () => P.add({ x: w + 10, y: rnd(6, h - 6), vx: -rnd(260, 380), l: .8, s: rnd(1.2, 2.2), c: '#e8fff2', al: .85, d: streak(rnd(22, 44)) }));
-    const { k } = cyc(t, 1.8), hn = Math.floor(k / .14);
-    if (k < .9 && hn !== hit) { hit = hn; const x = w * .62 + rnd(-10, 26), y = h / 2 + rnd(-14, 14);
-      P.add({ x: x - 24, y, vx: 400, l: .07, s: 6, c: col });
-      P.add({ x, y, l: .4, s: 6, grow: 4, c: col, d: ring(3) });
-      for (let i = 0; i < 10; i++) { const a = rnd(-1, 1); P.add({ x, y, vx: Math.cos(a) * 140, vy: Math.sin(a) * 140, drag: 5, l: .3, s: 1.6, c: '#ffffff', d: streak(6) }); }
-      dot(ctx, col, x, y, 34, 1); dot(ctx, '#ffffff', x, y, 10, 1); }
-    if (k >= 1.8) hit = -1;
-    P.run(ctx, dt);
-    dot(ctx, col, ix, iy, 30, .3 + (k < .9 ? .2 : 0));
-  };
-};
 
 /* ── Paladin ── */
-// Holy Pala: Lichtsäule von oben aufs Icon, Holy-Shock-Funken, aufsteigende Lichtpunkte
-R['Paladin-Holy'] = ({ ctx, w, h, ix, iy, col }) => {
-  const P = pool(), em = emitter(), em2 = emitter();
-  return (t, dt) => {
-    ctx.globalCompositeOperation = 'lighter';
-    const pul = .75 + .25 * Math.sin(t * 3), g = ctx.createLinearGradient(ix - 26, 0, ix + 26, 0);
-    g.addColorStop(0, rgba(col, 0)); g.addColorStop(.5, rgba(col, .45 * pul)); g.addColorStop(1, rgba(col, 0));
-    ctx.globalAlpha = ease(t / .4); ctx.fillStyle = g; ctx.fillRect(ix - 26, 0, 52, h);
-    em(12, dt, () => P.add({ x: ix + rnd(-20, 20), y: h, vy: rnd(-50, -30), l: rnd(1, 1.5), s: rnd(1.6, 2.6), c: '#fff8dc' }));
-    em2(2.2, dt, () => { const x = rnd(w * .62, w - 16), y = rnd(16, h - 16);
-      for (let i = 0; i < 10; i++) { const a = i * TAU / 10; P.add({ x, y, vx: Math.cos(a) * 140, vy: Math.sin(a) * 140, drag: 5, l: .55, s: 2.4, c: col, d: streak(12) }); }
-      P.add({ x, y, l: .5, s: 5, grow: 4, c: '#fff6cc', d: ring(2) });
-      P.add({ x, y, l: .4, s: 30, c: '#fff6cc', d: (ctx, p, k, al) => dot(ctx, '#fff6cc', p.x, p.y, p.s * (1 - k), al) }); });
-    P.run(ctx, dt);
-    dot(ctx, col, ix, iy, 36, .45 * pul);
-  };
-};
-// Prot Pala: Avenger's Shield prallt zwischen drei Zielen hin und her, Weihe am Boden
-R['Paladin-Protection'] = ({ ctx, w, h, ix, iy, col }) => {
-  const P = pool(), em = emitter(); let lastSeg = -1;
-  return (t, dt) => {
-    const pts = [[ix + 16, iy], [w * .72, 14], [w * .55, h - 12], [w - 18, h * .45], [ix + 16, iy]];
-    const { k } = cyc(t, 2.4), f = clamp(k / 1.5), seg = Math.min(3, Math.floor(f * 4)), sf = f * 4 - seg;
-    ctx.globalCompositeOperation = 'lighter';
-    const cg = ctx.createLinearGradient(0, h - 18, 0, h); cg.addColorStop(0, rgba(col, 0)); cg.addColorStop(1, rgba(col, .5 + .15 * Math.sin(t * 4)));
-    ctx.globalAlpha = 1; ctx.fillStyle = cg; ctx.fillRect(0, h - 18, w, 18);
-    if (f < 1) { const [ax, ay] = pts[seg], [bx, by] = pts[seg + 1], x = lerp(ax, bx, sf), y = lerp(ay, by, sf);
-      em(80, dt, () => P.add({ x, y, l: .4, s: 6, c: col, grow: -.6 }));
-      if (seg !== lastSeg) { lastSeg = seg; if (seg > 0) { for (let i = 0; i < 12; i++) { const a = rnd(0, TAU); P.add({ x: ax, y: ay, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, drag: 4, l: .4, s: 1.8, c: '#ffffff', d: streak(6) }); } P.add({ x: ax, y: ay, l: .4, s: 4, grow: 4, c: col, d: ring(2) }); } }
-      P.run(ctx, dt);
-      ctx.globalCompositeOperation = 'source-over'; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 14); ctx.shadowColor = col; ctx.shadowBlur = 14; roundShield(ctx, 9, col); ctx.restore(); ctx.shadowBlur = 0;
-    } else { lastSeg = -1; P.run(ctx, dt); }
-    ctx.globalCompositeOperation = 'lighter'; dot(ctx, col, ix, iy, 30, .3);
-  };
-};
 // Retribution: Final Verdict – Hammer kracht von oben herab, Lichtsäule; Divine Storm ums Icon
 R['Paladin-Retribution'] = ({ ctx, w, h, ix, iy, col }) => {
   const P = pool(); let last = -1;
@@ -674,25 +600,6 @@ R['Paladin-Retribution'] = ({ ctx, w, h, ix, iy, col }) => {
 };
 
 /* ── Priest ── */
-// Discipline: Power Word: Shield als Blase ums Icon, Atonement-Verbindungen zu drei Verbündeten
-R['Priest-Discipline'] = ({ ctx, w, h, ix, iy, col }) => {
-  const P = pool(), em = emitter(), allies = [[w * .62, 16], [w * .8, h * .55], [w - 22, 18]];
-  return (t, dt) => {
-    ctx.globalCompositeOperation = 'lighter';
-    const up = ease(t / .45), r = 35 * up;
-    const g = ctx.createRadialGradient(ix, iy, r * .6, ix, iy, r); g.addColorStop(0, rgba(col, 0)); g.addColorStop(1, rgba(col, .45));
-    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ix, iy, r, 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba('#ffffff', .9); ctx.lineWidth = 2; ctx.shadowColor = col; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(ix, iy, r, 0, TAU); ctx.stroke(); ctx.shadowBlur = 0;
-    ctx.save(); ctx.beginPath(); ctx.arc(ix, iy, r, 0, TAU); ctx.clip(); ctx.strokeStyle = rgba(col, .35); ctx.lineWidth = 1;
-    for (let y = -2; y < 3; y++) for (let x = -2; x < 3; x++) { const hx = ix + x * 14 + (y % 2 ? 7 : 0), hy = iy + y * 12; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + Math.PI / 6; ctx.lineTo(hx + Math.cos(a) * 7, hy + Math.sin(a) * 7); } ctx.closePath(); ctx.stroke(); }
-    const sh = ((t * .8) % 1.6) - .3; ctx.fillStyle = rgba('#ffffff', .25); ctx.fillRect(ix - r + sh * 2 * r, iy - r, 8, r * 2); ctx.restore();
-    allies.forEach(([x, y], i) => { const a = .55 + .3 * Math.sin(t * 3 + i);
-      ctx.globalAlpha = .35; ctx.strokeStyle = col; ctx.setLineDash([3, 4]); ctx.lineDashOffset = -t * 20; ctx.beginPath(); ctx.moveTo(ix + 20, iy); ctx.quadraticCurveTo((ix + x) / 2, Math.min(iy, y) - 10, x, y); ctx.stroke(); ctx.setLineDash([]);
-      dot(ctx, col, x, y, 9, a); dot(ctx, '#ffffff', x, y, 3, a); });
-    em(5, dt, () => { const [x, y] = pick(allies); P.add({ x: ix + 20, y: iy, l: .8, s: 3, c: '#ffffff', tx: x, ty: y, d: (ctx, p, k, al) => { const f = ease(k); p.x = lerp(ix + 20, p.tx, f); p.y = lerp(iy, p.ty, f) - Math.sin(f * Math.PI) * 12; dot(ctx, col, p.x, p.y, 7, al); } }); });
-    P.run(ctx, dt);
-  };
-};
 // Holy Priest: Halo – goldener Ring breitet sich aus, Engelsfedern schweben herab
 R['Priest-Holy'] = ({ ctx, w, h, ix, iy, col }) => {
   const P = pool(), em = emitter(); let last = -1;
@@ -891,50 +798,6 @@ R['Warlock-Destruction'] = ({ ctx, w, h, ix, iy, col }) => {
 };
 
 /* ── Warrior ── */
-// Arms: Colossus Smash – riesige Klinge schlägt ein, Bodenrisse, Splitter
-R['Warrior-Arms'] = ({ ctx, w, h, ix, iy, col }) => {
-  const P = pool(); let last = -1, cracks = [];
-  return (t, dt) => {
-    const { n, k } = cyc(t, 2.2), tx = w * .7, ty = h - 8, f = clamp((k - .3) / .18);
-    ctx.globalCompositeOperation = 'source-over';
-    if (k > .1 && k < .55) { const ang = lerp(-1.3, .15, f * f), px = tx + 6, py = ty - 2;
-      ctx.save(); ctx.translate(px, py); ctx.rotate(ang); ctx.globalAlpha = clamp((k - .1) / .1) * (1 - clamp((k - .5) / .05)); ctx.shadowColor = col; ctx.shadowBlur = 12;
-      const g = ctx.createLinearGradient(0, -60, 6, -60); g.addColorStop(0, '#f2f6ff'); g.addColorStop(1, '#8a96b0'); ctx.fillStyle = g;
-      ctx.beginPath(); ctx.moveTo(-5, -12); ctx.lineTo(-5, -62); ctx.lineTo(0, -72); ctx.lineTo(5, -62); ctx.lineTo(5, -12); ctx.fill();
-      ctx.fillStyle = '#c9a060'; ctx.fillRect(-11, -14, 22, 4); ctx.fillStyle = '#5a3a1a'; ctx.fillRect(-2.5, -10, 5, 12); ctx.restore(); ctx.shadowBlur = 0; }
-    if (k >= .48 && n !== last) { last = n;
-      cracks = Array.from({ length: 6 }, () => { const pts = [[tx, ty]]; let a = rnd(Math.PI * 1.05, Math.PI * 1.95), x = tx, y = ty; for (let i = 0; i < 5; i++) { a += rnd(-.5, .5); x += Math.cos(a) * rnd(6, 12); y += Math.sin(a) * rnd(3, 7); pts.push([x, y]); } return pts; });
-      for (let i = 0; i < 20; i++) P.add({ x: tx + rnd(-8, 8), y: ty, vx: rnd(-120, 120), vy: rnd(-200, -80), ay: 500, l: rnd(.5, .9), s: rnd(2, 4), r: rnd(0, 3), vr: rnd(-12, 12), d: shape((ctx, p) => { ctx.fillStyle = '#c8b8a0'; ctx.beginPath(); ctx.moveTo(-p.s, 0); ctx.lineTo(0, -p.s); ctx.lineTo(p.s, p.s * .6); ctx.fill(); }) });
-      P.add({ x: tx, y: ty, l: .6, s: 10, grow: 5, flat: .3, c: col, d: ring(3) }); }
-    ctx.globalCompositeOperation = 'lighter';
-    const ca = k > .48 ? 1 - clamp((k - 1.2) / .6) : 0;
-    if (ca > 0) { cracks.forEach(pts => { const len = Math.ceil(ease((k - .48) / .2) * pts.length);
-      ctx.globalAlpha = ca; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.shadowColor = col; ctx.shadowBlur = 10; ctx.beginPath(); pts.slice(0, len).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }); ctx.shadowBlur = 0;
-      dot(ctx, col, tx, ty, 40, ca * .6); }
-    P.run(ctx, dt);
-    dot(ctx, col, ix, iy, 30, .3);
-  };
-};
-// Fury: Rampage – vier schnelle Hiebe hintereinander, Wut-Glut steigt auf, Icon pulsiert (Enrage)
-R['Warrior-Fury'] = ({ ctx, w, h, ix, iy, col }) => {
-  const P = pool(), em = emitter(); let hitN = -1;
-  return (t, dt) => {
-    const { k } = cyc(t, 1.6), hn = Math.floor(k / .13);
-    ctx.globalCompositeOperation = 'lighter';
-    if (k < .52 && hn !== hitN) { hitN = hn; const cx = w * .72 + rnd(-8, 8), cy = h / 2, dir = hn % 2 ? 1 : -1, len = 30;
-      P.add({ x: cx, y: cy, l: .3, s: 0, dir, d: (ctx, p, kk, al) => { const f = ease(clamp(p.a / .07)); ctx.globalAlpha = al; ctx.lineCap = 'round'; ctx.shadowColor = col; ctx.shadowBlur = 12;
-        const x1 = p.x - len * p.dir, y1 = p.y - 22, x2 = p.x + len * p.dir, y2 = p.y + 22;
-        ctx.strokeStyle = col; ctx.lineWidth = 5 * (1 - kk); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(lerp(x1, x2, f), lerp(y1, y2, f)); ctx.stroke();
-        ctx.shadowBlur = 0; ctx.strokeStyle = '#ffe8e0'; ctx.lineWidth = 1.4; ctx.stroke(); } });
-      for (let i = 0; i < 5; i++) P.add({ x: cx, y: cy, vx: rnd(-100, 100), vy: rnd(-100, 100), drag: 5, l: .3, s: 2, c: '#ffb08a', d: streak(5) }); }
-    if (k >= .52) hitN = -1;
-    em(20, dt, () => P.add({ x: rnd(0, w), y: h + 4, vx: rnd(-8, 8), vy: rnd(-60, -30), l: rnd(.8, 1.3), s: rnd(1.6, 2.6), c: pick([col, '#ff8a3a']) }));
-    const ebg = ctx.createLinearGradient(0, h, 0, h - 22); ebg.addColorStop(0, rgba(col, .3)); ebg.addColorStop(1, rgba(col, 0)); ctx.globalAlpha = 1; ctx.fillStyle = ebg; ctx.fillRect(0, h - 22, w, 22);
-    P.run(ctx, dt);
-    const beat = Math.pow(Math.abs(Math.sin(t * 4)), 6);
-    dot(ctx, col, ix, iy, 32 + beat * 10, .35 + beat * .4);
-  };
-};
 // Prot Warrior: Schildwall – großer Schild baut sich auf, Geschosse prallen funkensprühend ab
 R['Warrior-Protection'] = ({ ctx, w, h, ix, iy, col }) => {
   const P = pool(), em = emitter();
@@ -951,6 +814,169 @@ R['Warrior-Protection'] = ({ ctx, w, h, ix, iy, col }) => {
       if (p.x < sx + 22) { p.dead = 1; for (let i = 0; i < 12; i++) { const a = rnd(-1.2, 1.2); P.add({ x: p.x, y: p.y, vx: Math.cos(a) * rnd(80, 180), vy: Math.sin(a) * rnd(80, 180), drag: 4, ay: 120, l: .45, s: 1.8, c: pick(['#ffe0a0', '#ffffff', col]), d: streak(6) }); } P.add({ x: sx + 18, y: p.y, l: .3, s: 16, c: '#ffffff', d: (ctx, q, kk, aa) => dot(ctx, col, q.x, q.y, q.s, aa) }); } } }); });
     P.run(ctx, dt);
     dot(ctx, col, ix, iy, 30, .3);
+  };
+};
+
+/* ── Neu gestaltet (Runde 2) ── */
+// Guardian: Gebrüll – Schallwellen rollen über die Karte, Thrash-Krallen kreisen ums Icon, Staub
+R['Druid-Guardian'] = ({ ctx, w, h, ix, iy, col }) => {
+  const P = pool(), em = emitter(); let last = -1, shake = 0;
+  return (t, dt) => {
+    const { n, k } = cyc(t, 1.8);
+    if (n !== last) { last = n; shake = 1;
+      for (let i = 0; i < 3; i++) P.add({ x: ix + 10, y: iy, l: 1.1, t0: i * .12, c: col, d: (ctx, p, kk, al) => {
+        const f = clamp((p.a - p.t0) / .9); if (!f) return; const r = 20 + f * (w * .85), a = (1 - f) * .9;
+        ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 4 * (1 - f) + 1.5; ctx.shadowColor = col; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, -.75, .75); ctx.stroke(); ctx.shadowBlur = 0; } });
+      for (let i = 0; i < 14; i++) P.add({ x: rnd(ix + 30, w), y: h - 4, vx: rnd(10, 60), vy: rnd(-40, -10), drag: 1.5, l: rnd(.8, 1.2), s: rnd(6, 10), grow: 1.2, c: '#8a6a48', al: .45 }); }
+    shake = Math.max(0, shake - dt * 4);
+    ctx.save(); ctx.translate(rnd(-1, 1) * shake * 2, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) { const a = -t * 3.2 + i * TAU / 3;
+      for (let j = 0; j < 3; j++) { const r = 28 + j * 3.5; ctx.globalAlpha = .85; ctx.strokeStyle = j === 1 ? '#fff0d8' : col; ctx.lineWidth = j === 1 ? 1.2 : 2.4; ctx.lineCap = 'round';
+        ctx.shadowColor = col; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(ix, iy, r, a + j * .06, a + .7 + j * .06); ctx.stroke(); } }
+    ctx.shadowBlur = 0;
+    P.run(ctx, dt);
+    ctx.restore();
+    em(6, dt, () => P.add({ x: ix + rnd(-26, 26), y: iy + rnd(-20, 20), vx: rnd(-40, 40), vy: rnd(-40, 40), drag: 3, l: .5, s: 2, c: '#ffd8a8' }));
+    dot(ctx, col, ix, iy, 34 + bell(k, 0, .35) * 14, .35 + bell(k, 0, .35) * .45);
+  };
+};
+
+// Windwalker: Storm, Earth and Fire – drei Geister kreisen um ein Ziel und schlagen gemeinsam zu
+R['Monk-Windwalker'] = ({ ctx, w, h, ix, iy, col }) => {
+  const P = pool(), em = emitter(); let last = -1;
+  const SP = [['#ff6a2a', 0], ['#7dc8ff', TAU / 3], ['#d9b070', TAU * 2 / 3]];
+  return (t, dt) => {
+    const { n, k } = cyc(t, 2.2), tx = w * .74, ty = h / 2;
+    ctx.globalCompositeOperation = 'lighter';
+    const orbit = k < 1.1, strike = k >= 1.1 && k < 1.35;
+    SP.forEach(([c, off], i) => {
+      let x, y;
+      if (orbit) { const r = lerp(46, 22, ease(k / 1.1)), a = t * 5 + off; x = tx + Math.cos(a) * r * 1.3; y = ty + Math.sin(a) * r * .6; }
+      else if (strike) { const f = ease((k - 1.1) / .25), a = 5 * 1.1 + off; x = lerp(tx + Math.cos(a) * 28, tx, f); y = lerp(ty + Math.sin(a) * 13, ty, f); }
+      else return;
+      em(40, dt / 3, () => P.add({ x, y, l: .35, s: 4, c, grow: -.6 }));
+      dot(ctx, c, x, y, 24, 1); dot(ctx, '#ffffff', x, y, 7, 1);
+    });
+    if (k >= 1.35 && n !== last) { last = n;
+      P.add({ x: tx, y: ty, l: .5, s: 6, grow: 5, c: col, d: ring(3) });
+      SP.forEach(([c]) => { for (let i = 0; i < 12; i++) { const a = rnd(0, TAU), sp = rnd(60, 180); P.add({ x: tx, y: ty, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 4, l: rnd(.3, .6), s: 2, c, d: streak(7) }); } }); }
+    if (k > 1.35 && k < 1.7) dot(ctx, col, tx, ty, 46, bell(k, 1.35, 1.7));
+    em(10, dt, () => P.add({ x: w + 8, y: rnd(6, h - 6), vx: -rnd(240, 320), l: .8, s: 1.4, c: '#e8fff2', al: .6, d: streak(28) }));
+    P.run(ctx, dt);
+    dot(ctx, col, ix, iy, 32, .35 + .1 * Math.sin(t * 5));
+  };
+};
+
+// Holy Pala: Light of Dawn – goldene Lichtwelle fächert sich vom Icon nach rechts auf, Leuchtfeuer über einem Verbündeten
+R['Paladin-Holy'] = ({ ctx, w, h, ix, iy, col }) => {
+  const P = pool(), em = emitter(); let last = -1;
+  return (t, dt) => {
+    const { n, k } = cyc(t, 2.2);
+    ctx.globalCompositeOperation = 'lighter';
+    if (n !== last) { last = n; for (let i = 0; i < 26; i++) { const a = rnd(-.7, .7), sp = rnd(110, 190); P.add({ x: ix + 16, y: iy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 1.2, l: rnd(.6, .9), s: rnd(2, 3), c: pick([col, '#ffffff']) }); } }
+    const f = clamp(k / 1.3), r = 24 + (1 - Math.pow(1 - f, 2)) * (w - ix + 10), a = Math.min(1, k * 6) * (1 - f);
+    if (a > 0) {
+      const g = ctx.createRadialGradient(ix, iy, Math.max(1, r - 44), ix, iy, r); g.addColorStop(0, rgba(col, 0)); g.addColorStop(.7, rgba(col, .7 * a)); g.addColorStop(.92, rgba('#fff6d0', .9 * a)); g.addColorStop(1, rgba('#ffffff', 0));
+      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ix, iy); ctx.arc(ix, iy, r, -.75, .75); ctx.closePath(); ctx.fill();
+      ctx.shadowColor = col; ctx.shadowBlur = 14; ctx.strokeStyle = rgba('#fffbe8', a); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(ix, iy, r - 3, -.7, .7); ctx.stroke(); ctx.shadowBlur = 0; }
+    const bx = w - 26, by = h * .62;
+    const bg = ctx.createLinearGradient(bx - 10, 0, bx + 10, 0); bg.addColorStop(0, rgba(col, 0)); bg.addColorStop(.5, rgba(col, .5 + .2 * Math.sin(t * 4))); bg.addColorStop(1, rgba(col, 0));
+    ctx.globalAlpha = ease(t / .5); ctx.fillStyle = bg; ctx.fillRect(bx - 10, 0, 20, by);
+    dot(ctx, col, bx, by, 16, .9); dot(ctx, '#ffffff', bx, by, 5, 1);
+    em(8, dt, () => P.add({ x: bx + rnd(-6, 6), y: by, vy: rnd(-50, -30), l: .9, s: 1.8, c: '#fff6d0' }));
+    P.run(ctx, dt);
+    dot(ctx, col, ix, iy, 34, .4 + bell(k, 0, .3) * .4);
+  };
+};
+
+// Prot Pala: Blessed Hammer – drei Hämmer kreisen spiralförmig nach außen, Weihe glüht am Boden
+R['Paladin-Protection'] = ({ ctx, w, h, ix, iy, col }) => {
+  const P = pool(), em = emitter();
+  const hammer = (ctx, s) => { ctx.fillStyle = '#9a6a24'; ctx.fillRect(-1.5, -2, 3, s * 1.4);
+    const g = ctx.createLinearGradient(-s, -s, s, 0); g.addColorStop(0, '#fff6c8'); g.addColorStop(.5, col); g.addColorStop(1, '#a8701a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(-s, -s * .9, s * 2, s * .9, 2); ctx.fill(); };
+  return (t, dt) => {
+    ctx.globalCompositeOperation = 'lighter';
+    const up = ease(t / .5), cy = h - 10;
+    const cg = ctx.createRadialGradient(w * .62, cy, 4, w * .62, cy, w * .5); cg.addColorStop(0, rgba(col, .55 * up)); cg.addColorStop(1, rgba(col, 0));
+    ctx.globalAlpha = 1; ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(w * .62, cy, w * .5, 16, 0, 0, TAU); ctx.fill();
+    for (let i = 0; i < 5; i++) { const x = w * (.3 + i * .15), g = .5 + .5 * Math.sin(t * 3 + i); ctx.globalAlpha = .6 * up * g; ctx.strokeStyle = '#fff3c0'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x - 4, cy); ctx.lineTo(x, cy - 5); ctx.lineTo(x + 4, cy); ctx.moveTo(x, cy - 5); ctx.lineTo(x, cy + 2); ctx.stroke(); }
+    for (let i = 0; i < 3; i++) { const life = ((t + i * .8) % 2.4) / 2.4, a = life * 8 + i * TAU / 3, r = 30 + life * (w * .4);
+      const x = ix + 40 + life * (w * .3) + Math.cos(a) * r * .55, y = iy + Math.sin(a) * Math.min(r * .5, h * .38), al = Math.min(1, life * 6) * (1 - life);
+      em(30, dt / 3, () => P.add({ x, y, l: .4, s: 5, c: col, grow: -.6, al: al }));
+      ctx.save(); ctx.translate(x, y); ctx.rotate(t * 12 + i); ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over'; ctx.shadowColor = col; ctx.shadowBlur = 16; hammer(ctx, 9); ctx.restore();
+      ctx.globalCompositeOperation = 'lighter'; ctx.shadowBlur = 0; }
+    P.run(ctx, dt);
+    dot(ctx, col, ix, iy, 34, .4 + .1 * Math.sin(t * 3));
+  };
+};
+
+// Discipline: Penance – abwechselnd Licht- und Schattengeschosse auf ein Ziel, Atonement heilt zurück ins Icon
+R['Priest-Discipline'] = ({ ctx, w, h, ix, iy, col }) => {
+  const P = pool(); let last = -1, shot = -1, pulse = 0; const SHADOW = '#b07cff';
+  return (t, dt) => {
+    const { n, k } = cyc(t, 2.2), tx = w - 30, ty = h / 2;
+    ctx.globalCompositeOperation = 'lighter';
+    if (n !== last) { last = n; shot = -1; }
+    const sn = Math.floor(k / .22);
+    if (k < .9 && sn !== shot) { shot = sn; const c = sn % 2 ? SHADOW : col;
+      P.add({ x: ix + 18, y: iy, c, l: .25, d: (ctx, p, kk, al) => { const f = ease(kk), x = lerp(ix + 18, tx, f), y = lerp(iy, ty, f) - Math.sin(f * Math.PI) * (sn % 2 ? -10 : 10);
+        dot(ctx, c, x, y, 14, 1); dot(ctx, '#ffffff', x, y, 4, 1); for (let j = 1; j < 6; j++) { const ff = Math.max(0, f - j * .05); dot(ctx, c, lerp(ix + 18, tx, ff), lerp(iy, ty, ff) - Math.sin(ff * Math.PI) * (sn % 2 ? -10 : 10), 8 - j, .7 - j * .12); }
+        if (kk > .95 && !p.hit) { p.hit = 1; for (let j = 0; j < 10; j++) { const a = rnd(0, TAU); P.add({ x: tx, y: ty, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, drag: 5, l: .35, s: 1.8, c, d: streak(6) }); }
+          P.add({ x: tx, y: ty, l: .4, s: 4, grow: 4, c, d: ring(2) }); } } }); }
+    if (k > 1.05 && k < 1.6) { if (Math.random() < dt * 30) P.add({ x: tx + rnd(-6, 6), y: ty + rnd(-6, 6), vx: rnd(-60, 0), vy: rnd(-80, 80), l: 1.6, s: 2.4, c: '#fff2c2', seek: [ix, iy], sp: 200, turn: 3, reach: 16,
+      onReach: () => { pulse = 1; } }); }
+    dot(ctx, col, tx, ty, 26, .3 + (k < 1 ? .3 : 0));
+    pulse = Math.max(0, pulse - dt * 3);
+    P.run(ctx, dt);
+    ctx.globalAlpha = .7 + pulse * .3; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6 + pulse; ctx.shadowColor = col; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(ix, iy, 31 + pulse * 3, 0, TAU); ctx.stroke(); ctx.shadowBlur = 0;
+    dot(ctx, col, ix, iy, 34 + pulse * 10, .35 + pulse * .4);
+  };
+};
+
+// Arms: Bladestorm – Klingenwirbel zieht über die Karte, Funken und Staub fliegen
+R['Warrior-Arms'] = ({ ctx, w, h, ix, iy, col }) => {
+  const P = pool(), em = emitter(), em2 = emitter();
+  return (t, dt) => {
+    const { k } = cyc(t, 3), f = clamp(k / 2.6), x = lerp(ix + 10, w + 40, f), y = h / 2 + Math.sin(f * 9) * 5;
+    ctx.globalCompositeOperation = 'lighter';
+    if (k < 2.6) {
+      const rot = t * 18;
+      for (let i = 0; i < 2; i++) { const a = rot + i * Math.PI;
+        for (let j = 0; j < 6; j++) { const aa = a - j * .14; ctx.globalAlpha = (1 - j / 6) * .8; ctx.strokeStyle = j ? col : '#ffffff'; ctx.lineWidth = j ? 3 : 2; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(x + Math.cos(aa) * 6, y + Math.sin(aa) * 4); ctx.lineTo(x + Math.cos(aa) * 30, y + Math.sin(aa) * 18); ctx.stroke(); } }
+      ctx.globalAlpha = .5; ctx.strokeStyle = '#ffe8c8'; ctx.lineWidth = 1.2;
+      for (let i = 0; i < 3; i++) { const a = -t * 9 + i * 2; ctx.beginPath(); ctx.ellipse(x, y, 34 - i * 6, 20 - i * 3, 0, a, a + 2); ctx.stroke(); }
+      dot(ctx, col, x, y, 34, .45);
+      em(40, dt, () => { const a = rnd(0, TAU); P.add({ x: x + Math.cos(a) * 26, y: y + Math.sin(a) * 15, vx: Math.cos(a + 1.5) * 160, vy: Math.sin(a + 1.5) * 100, drag: 3, l: .35, s: 1.6, c: pick(['#ffe0a0', '#ffffff', col]), d: streak(6) }); });
+      em2(14, dt, () => P.add({ x: x + rnd(-20, 20), y: h - 3, vx: rnd(-40, 20), vy: rnd(-30, -10), drag: 2, l: .7, s: rnd(6, 9), grow: 1.2, c: '#7a6a58', al: .4 })); }
+    P.run(ctx, dt);
+    dot(ctx, col, ix, iy, 30, .3);
+  };
+};
+
+// Fury: Wutflammen steigen von unten auf, Enrage-Puls am Icon, Bloodthirst-Einschläge mit Blutspritzern
+R['Warrior-Fury'] = ({ ctx, w, h, ix, iy, col }) => {
+  const P = pool(), em = emitter(); let last = -1;
+  const tongues = Array.from({ length: 9 }, (_, i) => ({ x: (i + .5) / 9, ph: rnd(0, TAU), hgt: rnd(.35, .6) }));
+  return (t, dt) => {
+    const beat = Math.pow(Math.abs(Math.sin(t * 3.2)), 8), up = ease(t / .6);
+    ctx.globalCompositeOperation = 'lighter';
+    tongues.forEach(tg => { const x = tg.x * w, H = h * tg.hgt * up * (.8 + .2 * Math.sin(t * 7 + tg.ph)) * (1 + beat * .3), sway = Math.sin(t * 5 + tg.ph) * 6;
+      const g = ctx.createLinearGradient(0, h, 0, h - H); g.addColorStop(0, rgba(col, .7)); g.addColorStop(.6, rgba('#ff8a3a', .45)); g.addColorStop(1, rgba('#ffd070', 0));
+      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 16, h); ctx.quadraticCurveTo(x - 10 + sway, h - H * .5, x + sway * 1.5, h - H); ctx.quadraticCurveTo(x + 10 + sway, h - H * .5, x + 16, h); ctx.fill(); });
+    em(24, dt, () => P.add({ x: rnd(0, w), y: h, vx: rnd(-10, 10), vy: rnd(-80, -40), l: rnd(.6, 1.1), s: rnd(1.6, 2.8), c: pick([col, '#ffb060']) }));
+    const { n, k } = cyc(t, 1.4);
+    if (n !== last && k > .2) { last = n; const x = w * .62 + rnd(0, w * .25), y = rnd(16, h - 22);
+      P.add({ x, y, l: .45, s: 6, grow: 4, c: col, d: ring(3) });
+      for (let i = 0; i < 16; i++) { const a = rnd(0, TAU), sp = rnd(60, 160); P.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ay: 260, drag: 1.5, l: rnd(.4, .7), s: rnd(2, 3.2), c: '#d4142a' }); } }
+    P.run(ctx, dt);
+    const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .4, w / 2, h / 2, w * .6); vg.addColorStop(0, rgba(col, 0)); vg.addColorStop(1, rgba(col, .18 + beat * .25));
+    ctx.globalAlpha = 1; ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
+    dot(ctx, col, ix, iy, 34 + beat * 12, .4 + beat * .45);
   };
 };
 
