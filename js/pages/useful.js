@@ -6,7 +6,8 @@
 //  Lesen: alle Raider · Bearbeiten: Offis
 // ─────────────────────────────────────────────────────────────
 import { store, auth } from '../store.js';
-import { loadTrinketMatrix } from '../bloodmallet.js';
+import { loadTrinketMatrix, loadPiMatrix } from '../bloodmallet.js';
+import { guessRole } from '../players.js';
 import { esc, h, openModal, toast, safeUrl, md, confirmModal, fmtShort, CLASSES, matchPlayer, specIcon, clsColor } from '../ui.js';
 
 const CATS = {
@@ -215,7 +216,7 @@ const loadBm = () => bmLoading ||= (async () => {
 function renderSims(body) {
   const saved = ls.get('pn-sims') || {};
   let st = { klasse: saved.klasse || '', spec: saved.spec || '', type: saved.type || 'trinkets', fight: saved.fight || 'castingpatchwerk',
-    mode: saved.mode === 'trinket' && auth.isOfficer ? 'trinket' : saved.mode === 'pi' ? 'pi' : 'spec', item: saved.item || '', ilvl: saved.ilvl || 0, ours: saved.ours !== false, hide: Array.isArray(saved.hide) ? saved.hide : [], palette: saved.palette === 'cls' ? 'cls' : 'bm' };
+    mode: saved.mode === 'trinket' && auth.isOfficer ? 'trinket' : saved.mode === 'pi' ? 'pi' : 'spec', item: saved.item || '', ilvl: saved.ilvl || 0, ours: saved.ours !== false, hide: Array.isArray(saved.hide) ? saved.hide : [], palette: saved.palette === 'cls' ? 'cls' : 'bm', view: saved.view === 'table' ? 'table' : 'bars', sortLv: Number(saved.sortLv) || 0 };
   let players = [];
   body.innerHTML = `
     <div class="sims-mode seg" data-mode><button data-v="spec">Nach Spec</button><button data-v="pi">Power Infusion</button>${auth.isOfficer ? '<button data-v="trinket">Nach Trinket <span class="tab-offi">Offi</span></button>' : ''}</div>
@@ -223,9 +224,10 @@ function renderSims(body) {
     <div data-pi hidden>
       <div class="card card-pad sims-controls">
         <div class="field"><label>Ziele</label><div class="seg" data-pfight>${Object.entries(BM_FIGHT).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('')}</div></div>
-        <p class="hint" style="margin:0;flex:1;min-width:220px">Wie viel jede Spec von einer <a href="https://www.wowhead.com/de/spell=10060" target="_blank" rel="noopener">Seele der Macht</a> (Power Infusion) eines Priesters gewinnt – hilft bei der Frage, wer die PI bekommt.</p>
+        <label class="check-row"><input type="checkbox" data-pours> nur unser Roster (mit Namen)</label>
+        <p class="hint" style="margin:0;flex:1;min-width:220px">Wie viel mehr Schaden jemand mit der <a href="https://www.wowhead.com/de/spell=10060" target="_blank" rel="noopener">Seele der Macht</a> (Power Infusion) eines Priesters macht – hilft bei der Frage, wer die PI bekommt.</p>
       </div>
-      <div class="card sims-chart"><div data-pichart></div></div>
+      <div class="card card-pad" data-pichart></div>
     </div>
     <div data-specview>
     <div class="card card-pad sims-controls">
@@ -253,14 +255,37 @@ function renderSims(body) {
   };
   body.querySelectorAll('[data-mode] button').forEach(b => b.onclick = () => { st.mode = b.dataset.v === 'trinket' && !auth.isOfficer ? 'spec' : b.dataset.v; save(); setMode(); });
   // ── Power Infusion: ein Bloodmallet-Diagramm über alle Specs (liegt bei Bloodmallet unter priest/shadow) ──
-  function drawPi() {
+  // Namen der eigenen Spieler je Spec (aktive Spieler) – für „nur unser Roster“
+  const rosterBySpec = () => { const m = new Map(); players.filter(p => p.active !== false).forEach(p => { const k = `${p.klasse}|${p.spec}`; if (!m.has(k)) m.set(k, []); m.get(k).push(p); }); m.forEach(l => l.sort((a, b) => a.name.localeCompare(b.name))); return m; };
+  const fmtPct = v => (v > 0 ? '+' : '') + v.toLocaleString('de-AT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+  const specCell = (klasse, spec, p) => `<span class="tk-spec">${specIcon(klasse, spec) ? `<img src="${specIcon(klasse, spec)}" alt="">` : ''}${p ? `<b>${esc(p.name)}</b><small>${esc(spec)}</small>` : `<b>${esc(spec)}</b><small>${esc(CLASSES[klasse]?.name || '')}</small>`}</span>`;
+
+  // ── Power Infusion: eigene Balken – mit „nur unser Roster“ stehen die Namen da ──
+  async function drawPi() {
     body.querySelectorAll('[data-pfight] button').forEach(b => b.classList.toggle('on', b.dataset.v === st.fight));
+    $('[data-pours]').checked = st.ours;
     const box = $('[data-pichart]');
-    box.innerHTML = `<div class="bloodmallet_chart" data-wow-class="priest" data-wow-spec="shadow" data-type="power_infusion" data-fight-style="${st.fight}"
-      data-language="de" data-enable-title="true" data-enable-subtitle="true" data-enable-tooltips="true"><div class="loading">Lade Power-Infusion-Sims von Bloodmallet…</div></div>`;
-    loadBm().then(() => { try { window.bm_import_charts?.(); } catch (e) { console.error(e); } })
-      .catch(() => { box.innerHTML = `<div class="empty"><div class="big">📊</div>Bloodmallet ist gerade nicht erreichbar.<p class="muted" style="margin-top:8px"><a href="https://bloodmallet.com/chart/power_infusion" target="_blank" rel="noopener">Direkt auf bloodmallet.com öffnen ↗</a></p></div>`; });
+    box.innerHTML = '<div class="loading">Lade Power-Infusion-Sims von Bloodmallet…</div>';
+    let pi;
+    try { pi = await loadPiMatrix(st.fight); }
+    catch { box.innerHTML = `<div class="empty"><div class="big">📊</div>Bloodmallet ist gerade nicht erreichbar.<p class="muted" style="margin-top:8px"><a href="https://bloodmallet.com/chart/power_infusion" target="_blank" rel="noopener">Direkt auf bloodmallet.com öffnen ↗</a></p></div>`; return; }
+    if (st.mode !== 'pi') return;
+    const roster = rosterBySpec();
+    let rows = pi.rows.map(r => ({ ...r, ps: roster.get(`${r.klasse}|${r.spec}`) || [] }));
+    if (st.ours && roster.size) rows = rows.flatMap(r => r.ps.map(p => ({ ...r, p })));
+    const max = Math.max(.1, ...rows.map(r => r.pct));
+    box.innerHTML = `
+      <div class="tk-head"><div><div class="tk-title">Power Infusion</div><div class="hint">Mehr Schaden mit PI · ${esc(BM_FIGHT[st.fight])} · ${st.ours ? `${rows.length} Spieler` : `${rows.length} Specs`}</div></div></div>
+      <div class="tk-bars">${rows.map((r, i) => `
+        <div class="tk-row ${r.p || r.ps.length ? 'ours' : ''}" style="--cls:${clsColor(r.klasse)}">
+          ${specCell(r.klasse, r.spec, r.p)}
+          <div class="tk-bar"><span style="width:${Math.max(0, r.pct) / max * 100}%"></span></div>
+          <span class="tk-val">${fmtPct(r.pct)}</span>
+          ${!st.ours && r.ps.length ? `<span class="sim-names" title="Bei uns">${r.ps.map(p => esc(p.name)).join(', ')}</span>` : ''}
+        </div>`).join('') || '<p class="muted">Keine Spieler aus dem Roster mit PI-Daten.</p>'}</div>
+      <p class="hint" style="margin-top:10px">Heiler und Tanks ohne Schadens-Sim fehlen. Daten: Bloodmallet${pi.updated ? `, Stand ${esc(pi.updated)} UTC` : ''}.</p>`;
   }
+  $('[data-pours]').onchange = e => { st.ours = e.target.checked; save(); drawPi(); };
   body.querySelectorAll('[data-pfight] button').forEach(b => b.onclick = () => { st.fight = b.dataset.v; save(); drawPi(); });
   async function drawTrinket() {
     if (!matrix) {
@@ -271,9 +296,10 @@ function renderSims(body) {
         tBox.innerHTML = `<div class="card empty"><div class="big">📊</div>Bloodmallet ist gerade nicht erreichbar.</div>`; return;
       }
     }
-    const items = matrix.items;
-    if (!items.length) { tBox.innerHTML = '<div class="card empty">Keine Trinket-Daten gefunden.</div>'; return; }
-    if (!items.some(i => i.key === st.item)) st.item = items[0].key;
+    // Für die Loot-Verteilung zählen nur Raid-Trinkets (Bloodmallet liefert die Herkunft mit)
+    const items = matrix.items.filter(i => i.src === 'Raid');
+    if (!items.length) { tBox.innerHTML = '<div class="card empty">Keine Raid-Trinkets in den Bloodmallet-Daten gefunden.</div>'; return; }
+    if (!items.some(i => i.key === st.item)) st.item = (items.find(i => i.levels.length > 1) || items[0]).key;   // Standard: ein Trinket mit mehreren Itemleveln
     const it = items.find(i => i.key === st.item);
     const ourSpecs = new Set(players.filter(p => p.active !== false).map(p => `${p.klasse}|${p.spec}`));
     const levels = it.levels;
@@ -285,7 +311,8 @@ function renderSims(body) {
       return { ...r, levels: lv, top: lv.at(-1)?.pct ?? 0 };
     }).filter(r => r.levels.length).sort((a, b) => b.top - a.top);
     const total = rows.length;
-    if (st.ours && ourSpecs.size) rows = rows.filter(r => ourSpecs.has(`${r.klasse}|${r.spec}`));
+    // „nur unser Roster“: eine Zeile pro Spieler (mit Name)
+    if (st.ours && ourSpecs.size) { const roster = rosterBySpec(); rows = rows.flatMap(r => (roster.get(`${r.klasse}|${r.spec}`) || []).map(p => ({ ...r, p }))); }
     const max = Math.max(0.1, ...rows.map(r => r.top));
     const fmt = v => (v > 0 ? '+' : '') + v.toLocaleString('de-AT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
     // Balken gestapelt: unterstes Itemlevel dunkel, jedes höhere Itemlevel heller (wie bei Bloodmallet)
@@ -299,26 +326,41 @@ function renderSims(body) {
         return `<span class="tk-seg ${st.palette === 'bm' ? 'pal' : ''}" style="width:${w}%;${segStyle(idx)}" title="${l.ilvl}: ${fmt(l.pct)}"><em>${l.ilvl}</em></span>`;
       }).join('');
     };
+    // Tabelle: eine Spalte pro Itemlevel, Zellen eingefärbt nach Gewinn, Sortierung nach gewählter Spalte
+    const table = () => {
+      const vis = levels.filter(l => !hidden.has(l));
+      const sortLv = vis.includes(st.sortLv) ? st.sortLv : vis.at(-1);
+      const val = (r, l) => r.levels.find(x => x.ilvl === l)?.pct;
+      const sorted = [...rows].sort((a, b) => (val(b, sortLv) ?? -1e9) - (val(a, sortLv) ?? -1e9));
+      const all = rows.flatMap(r => r.levels.filter(l => vis.includes(l.ilvl)).map(l => l.pct)), lo = Math.min(...all), hi = Math.max(...all), span = Math.max(.1, hi - lo);   // Farbe: niedrigster Wert schwach, höchster kräftig
+      if (!sorted.length) return '<p class="muted">Keine Spieler aus dem Roster mit Daten für dieses Trinket (Heiler simuliert Bloodmallet nicht).</p>';
+      return `<div class="tk-table-wrap"><table class="tk-table">
+        <thead><tr><th class="tk-th-name">${st.ours && ourSpecs.size ? 'Spieler' : 'Spec'}</th>${vis.map(l => `<th class="${l === sortLv ? 'on' : ''}" data-sortlv="${l}" title="Nach Itemlevel ${l} sortieren">${l}${l === sortLv ? ' ▾' : ''}</th>`).join('')}</tr></thead>
+        <tbody>${sorted.map(r => `<tr class="${ourSpecs.has(`${r.klasse}|${r.spec}`) ? 'ours' : ''}" style="--cls:${clsColor(r.klasse)}"><td class="tk-td-name">${specCell(r.klasse, r.spec, r.p)}</td>${vis.map(l => { const v = val(r, l);
+          return v == null ? '<td class="tk-cell none">–</td>' : `<td class="tk-cell ${l === sortLv ? 'on' : ''} ${v < 0 ? 'neg' : ''}" style="--h:${(0.08 + 0.92 * Math.max(0, Math.min(1, (v - lo) / span))).toFixed(3)}">${fmt(v)}</td>`; }).join('')}</tr>`).join('')}</tbody>
+      </table></div>`;
+    };
     tBox.innerHTML = `
       <div class="card card-pad sims-controls">
-        <div class="field tk-search" style="flex:1;min-width:240px"><label>Trinket <span class="muted">(${items.length})</span></label>
+        <div class="field tk-search" style="flex:1;min-width:240px"><label>Raid-Trinket <span class="muted">(${items.length})</span></label>
           <input class="input" data-item value="${esc(it.name)}" placeholder="🔍 Trinket suchen (Deutsch oder Englisch)…" autocomplete="off" spellcheck="false">
           <div class="tk-sugg" data-sugg hidden></div></div>
-        <div class="field"><label>Farben</label><div class="seg" data-pal><button data-v="bm" class="${st.palette === 'bm' ? 'on' : ''}">Bloodmallet</button><button data-v="cls" class="${st.palette === 'cls' ? 'on' : ''}">Klassenfarbe</button></div></div>
+        <div class="field"><label>Ansicht</label><div class="seg" data-view><button data-v="bars" class="${st.view === 'bars' ? 'on' : ''}">Balken</button><button data-v="table" class="${st.view === 'table' ? 'on' : ''}">Tabelle</button></div></div>
+        ${st.view === 'table' ? '' : `<div class="field"><label>Farben</label><div class="seg" data-pal><button data-v="bm" class="${st.palette === 'bm' ? 'on' : ''}">Bloodmallet</button><button data-v="cls" class="${st.palette === 'cls' ? 'on' : ''}">Klassenfarbe</button></div></div>`}
         <div class="field"><label>Ziele</label><div class="seg" data-tfight>${Object.entries(BM_FIGHT).map(([k, v]) => `<button data-v="${k}" class="${k === st.fight ? 'on' : ''}">${v}</button>`).join('')}</div></div>
-        <label class="check-row"><input type="checkbox" data-ours ${st.ours ? 'checked' : ''}> nur Specs aus unserem Roster</label>
+        <label class="check-row"><input type="checkbox" data-ours ${st.ours ? 'checked' : ''}> nur unser Roster (mit Namen)</label>
       </div>
       <div class="card card-pad">
         <div class="tk-head"><div><div class="tk-title">${it.id ? `<a href="https://www.wowhead.com/de/item=${Number(it.id)}" target="_blank" rel="noopener">${esc(it.name)}</a>` : esc(it.name)}</div>
-          <div class="hint">Mehr Schaden gegenüber keinem Trinket · ${esc(BM_FIGHT[st.fight])} · ${rows.length} von ${total} Specs</div></div>
+          <div class="hint">Mehr Schaden gegenüber keinem Trinket · ${esc(BM_FIGHT[st.fight])} · ${st.ours && ourSpecs.size ? `${rows.length} Spieler` : `${rows.length} von ${total} Specs`}</div></div>
           <div class="tk-legend" title="Klicken zum Aus-/Einblenden">${levels.map((l, i) => `<button class="${hidden.has(l) ? 'off' : ''}" data-lv="${l}"><i class="${st.palette === 'bm' ? 'pal' : ''}" style="${segStyle(i)}"></i>${l}</button>`).join('')}</div></div>
-        <div class="tk-bars">${rows.map(r => `
+        ${st.view === 'table' ? table() : `<div class="tk-bars">${rows.map(r => `
           <div class="tk-row ${ourSpecs.has(`${r.klasse}|${r.spec}`) ? 'ours' : ''}" style="--cls:${clsColor(r.klasse)}">
-            <span class="tk-spec">${specIcon(r.klasse, r.spec) ? `<img src="${specIcon(r.klasse, r.spec)}" alt="">` : ''}<b>${esc(r.spec)}</b><small>${esc(CLASSES[r.klasse]?.name || '')}</small></span>
+            ${specCell(r.klasse, r.spec, r.p)}
             <div class="tk-bar stack">${bar(r)}</div>
             <span class="tk-val ${r.top < 0 ? 'neg' : ''}" title="${r.levels.map(l => `${l.ilvl}: ${fmt(l.pct)}`).join(' · ')}">${fmt(r.top)}</span>
-          </div>`).join('') || '<p class="muted">Keine Specs aus dem Roster mit Daten für dieses Trinket.</p>'}</div>
-        <p class="hint" style="margin-top:10px">Balken-Abschnitte = Itemlevel (dunkel → hell = niedrig → hoch). Klick auf ein Itemlevel oben rechts blendet es aus. Zahl rechts = höchstes sichtbares Itemlevel. Maus drauf zeigt alle Werte.${matrix.updated ? ` · Stand Bloodmallet: ${esc(String(matrix.updated).slice(0, 16).replace('T', ' '))}` : ''}</p>
+          </div>`).join('') || '<p class="muted">Keine Spieler aus dem Roster mit Daten für dieses Trinket (Heiler simuliert Bloodmallet nicht).</p>'}</div>`}
+        <p class="hint" style="margin-top:10px">${st.view === 'table' ? 'Jede Spalte = ein Itemlevel, Wert = mehr Schaden gegenüber keinem Trinket. Je kräftiger die Farbe, desto mehr Gewinn. Klick auf eine Spalte sortiert danach. Klick auf ein Itemlevel oben rechts blendet die Spalte aus.' : 'Balken-Abschnitte = Itemlevel (dunkel → hell = niedrig → hoch). Klick auf ein Itemlevel oben rechts blendet es aus. Zahl rechts = höchstes sichtbares Itemlevel. Maus drauf zeigt alle Werte.'}${matrix.updated ? ` · Stand Bloodmallet: ${esc(String(matrix.updated).slice(0, 16).replace('T', ' '))}` : ''}</p>
       </div>`;
     // Trinket-Suche: tippen filtert, Pfeiltasten + Enter oder Klick wählt
     const inp = tBox.querySelector('[data-item]'), sugg = tBox.querySelector('[data-sugg]');
@@ -343,6 +385,8 @@ function renderSims(body) {
       else if (e.key === 'Enter' && hits[cur]) { e.preventDefault(); pick(hits[cur].key); }
       else if (e.key === 'Escape') inp.blur();
     };
+    tBox.querySelectorAll('[data-view] button').forEach(b => b.onclick = () => { st.view = b.dataset.v; save(); drawTrinket(); });
+    tBox.querySelectorAll('[data-sortlv]').forEach(th => th.onclick = () => { st.sortLv = Number(th.dataset.sortlv); save(); drawTrinket(); });
     tBox.querySelectorAll('[data-pal] button').forEach(b => b.onclick = () => { st.palette = b.dataset.v; save(); drawTrinket(); });
     tBox.querySelectorAll('[data-tfight] button').forEach(b => b.onclick = () => { if (st.fight !== b.dataset.v) { st.fight = b.dataset.v; matrix = null; save(); drawTrinket(); } });
     tBox.querySelector('[data-ours]').onchange = e => { st.ours = e.target.checked; save(); drawTrinket(); };
@@ -363,6 +407,10 @@ function renderSims(body) {
     $('[data-specs]').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { st.spec = b.dataset.s; save(); draw(); });
     body.querySelectorAll('[data-fight] button').forEach(b => b.classList.toggle('on', b.dataset.v === st.fight));
     const box = $('[data-chart]');
+    if (guessRole(st.klasse, st.spec) === 'Healer') {
+      box.innerHTML = `<div class="empty"><div class="big">💚</div>Für Heiler gibt es bei Bloodmallet keine Sims – dort wird nur Schaden simuliert.<p class="muted" style="margin-top:8px">Für Heiler-Trinkets lohnt sich ein Blick in die Guides auf <a href="https://www.wowhead.com/de/guides/classes" target="_blank" rel="noopener">Wowhead</a> oder in den Klassen-Discord.</p></div>`;
+      return;
+    }
     box.innerHTML = `<div class="bloodmallet_chart" data-wow-class="${BM_CLASS[st.klasse] || snake(st.klasse)}" data-wow-spec="${snake(st.spec)}" data-type="${st.type}"
       data-fight-style="${st.fight}" data-show-top="20" data-language="de" data-enable-title="true" data-enable-subtitle="true" data-enable-tooltips="true">
       <div class="loading">Lade Simulation von Bloodmallet…</div></div>`;
@@ -374,9 +422,10 @@ function renderSims(body) {
   body.querySelectorAll('[data-fight] button').forEach(b => b.onclick = () => { st.fight = b.dataset.v; save(); draw(); });
 
   // Standard: eigene Klasse/Spec (über den Discord-Namen), sonst Warrior
-  return store.watchCol('players', ps => {
+  const unsubs = [store.watchCol('players', ps => {
     const first = !players.length; players = ps;
     if (first && !st.klasse) { const me = matchPlayer(ps.filter(p => p.active !== false), auth.user?.name); st.klasse = me?.klasse || 'Warrior'; st.spec = me?.spec || ''; }
     if (first) setMode();
-  });
+  })];
+  return () => unsubs.forEach(u => { try { u(); } catch {} });
 }
