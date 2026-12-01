@@ -9,39 +9,26 @@ import { watchMyAnswer } from './polls.js';
 import { startPresence, isOnline, presencePlayer, ago } from './presence.js';
 import { watchStatus } from './status.js';
 import { KHADGAR_IMG, quote, tip, wallQuote } from './khadgar.js';
-import * as polls from './pages/polls.js';
+import { startVersionCheck, openNews } from './version.js';
 import { raidBosses, raidDates, todayIso, parseIso, WD } from './ui.js';
 
-import * as home from './pages/home.js';
-import * as roster from './pages/roster.js';
-import * as progress from './pages/progress.js';
-import * as guides from './pages/guides.js';
-import * as useful from './pages/useful.js';
-import * as logs from './pages/logs.js';
-import * as vods from './pages/vods.js';
-import * as gear from './pages/gear.js';
-import * as apply from './pages/apply.js';
-import * as applications from './pages/applications.js';
-import * as legal from './pages/legal.js';
-import * as planning from './pages/planning.js';
-import * as meetings from './pages/meetings.js';
-
+// Seiten werden erst beim Öffnen geladen (schnellerer erster Aufruf, v. a. am Handy)
 const ROUTES = {
   // access: public = alle · member = Raider auf dem Discord · officer = nur Offiziere
-  '':           { page: home,     access: 'public' },
-  'roster':     { page: roster,   access: 'public' },
-  'progress':   { page: progress, access: 'public' },
-  'bewerben':   { page: apply,    access: 'public' },
-  'bewerbungen':{ page: applications, access: 'officer' },
-  'rechtliches':{ page: legal,    access: 'public' },
-  'guides':     { page: guides,   access: 'member' },
-  'umfragen':   { page: polls,    access: 'member' },
-  'nuetzliches':{ page: useful,   access: 'member' },
-  'gear':       { page: gear,     access: 'officer' },
-  'planung':    { page: planning, access: 'officer' },   // Reiter: Comp | Rotation | Loot
-  'logs':       { page: logs,     access: 'member' },
-  'vods':       { page: vods,     access: 'officer' },
-  'besprechungen': { page: meetings, access: 'officer' },   // Offi-Besprechungen (Archiv)
+  '':           { load: () => import('./pages/home.js'),     access: 'public' },
+  'roster':     { load: () => import('./pages/roster.js'),   access: 'public' },
+  'progress':   { load: () => import('./pages/progress.js'), access: 'public' },
+  'bewerben':   { load: () => import('./pages/apply.js'),    access: 'public' },
+  'bewerbungen':{ load: () => import('./pages/applications.js'), access: 'officer' },
+  'rechtliches':{ load: () => import('./pages/legal.js'),    access: 'public' },
+  'guides':     { load: () => import('./pages/guides.js'),   access: 'member' },
+  'umfragen':   { load: () => import('./pages/polls.js'),    access: 'member' },
+  'nuetzliches':{ load: () => import('./pages/useful.js'),   access: 'member' },
+  'gear':       { load: () => import('./pages/gear.js'),     access: 'officer' },
+  'planung':    { load: () => import('./pages/planning.js'), access: 'officer' },   // Reiter: Comp | Rotation | Loot
+  'logs':       { load: () => import('./pages/logs.js'),     access: 'member' },
+  'vods':       { load: () => import('./pages/vods.js'),     access: 'officer' },
+  'besprechungen': { load: () => import('./pages/meetings.js'), access: 'officer' },   // Offi-Besprechungen (Archiv)
 };
 
 const app = document.getElementById('app');
@@ -58,7 +45,9 @@ function parseRoute() {
   return { key: parts[0] || '', params: parts.slice(1) };
 }
 
-function render() {
+let renderSeq = 0;
+async function render() {
+  const seq = ++renderSeq;
   if (typeof cleanup === 'function') { try { cleanup(); } catch {} }
   cleanup = null;
   window.scrollTo(0, 0);
@@ -70,13 +59,23 @@ function render() {
   document.querySelectorAll('[data-route]').forEach(a =>
     a.classList.toggle('active', a.dataset.route === (key || 'home')));
   document.getElementById('nav-menu').classList.remove('open');
+  offiMenu(false);
+  document.getElementById('offi-btn')?.classList.toggle('active', !!document.querySelector('#offi-menu a.active'));
   document.documentElement.classList.remove('nav-open');
 
   if (route.access !== 'public' && !auth.isMember) return renderWall();
   if (route.access === 'officer' && !auth.isOfficer) return renderOfficerWall();
 
+  let page;
+  try { page = await route.load(); }
+  catch (err) {
+    console.error(err);
+    if (seq === renderSeq) app.innerHTML = '<div class="container page"><div class="empty"><div class="big">⚠️</div>Seite konnte nicht geladen werden.<p class="muted" style="margin-top:8px">Bitte neu laden (Strg+F5).</p></div></div>';
+    return;
+  }
+  if (seq !== renderSeq) return;   // inzwischen woanders hin geklickt
   app.innerHTML = '';
-  cleanup = route.page.render(app, { params, ...(route.args || {}) });
+  cleanup = page.render(app, { params, ...(route.args || {}) });
 }
 
 /** Login-Fehler in Klartext (Code kommt vom Worker bzw. von Firebase) */
@@ -222,6 +221,21 @@ function watchFooter() {
   });
 }
 
+// ── Offi-Menü: am PC ein Ausklappmenü, im Handy-Menü eine normale Liste ──
+function offiMenu(open) {
+  const btn = document.getElementById('offi-btn'); if (!btn) return;
+  btn.closest('.nav-officer').classList.toggle('drop-open', open);
+  btn.setAttribute('aria-expanded', String(open));
+}
+{
+  const btn = document.getElementById('offi-btn'), menu = document.getElementById('offi-menu');
+  btn?.addEventListener('click', e => { e.stopPropagation(); offiMenu(!btn.closest('.nav-officer').classList.contains('drop-open')); });
+  document.addEventListener('click', e => { if (!e.target.closest('#nav-officer')) offiMenu(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') offiMenu(false); });
+  // Rufzeichen (z. B. neue Bewerbungen) auch am „Offi“-Knopf zeigen
+  if (menu) new MutationObserver(() => btn.classList.toggle('has-ruf', !!menu.querySelector('.ruf'))).observe(menu, { childList: true, subtree: true });
+}
+
 // ── Start ───────────────────────────────────────────────────
 document.getElementById('nav-toggle').onclick = () => {
   const open = document.getElementById('nav-menu').classList.toggle('open');
@@ -308,12 +322,20 @@ function watchGuideBadge(u) {
       if (!ok) { if (prev) prev.after(c); else box.prepend(c); }
       prev = c;
     }
+    // Handy: statt der Karten nur ein kleines Khadgar-Bild mit Anzahl – antippen klappt die Hinweise auf
+    let bub = box.querySelector('.news-bubble');
+    if (!items.length) { bub?.remove(); box.classList.remove('m-open'); }
+    else {
+      if (!bub) { bub = h(`<button class="news-bubble" aria-label="Hinweise von Khadgar"><img src="${KHADGAR_IMG}" alt=""><b></b></button>`); bub.onclick = () => box.classList.toggle('m-open'); }
+      bub.querySelector('b').textContent = items.length;
+    }
     if (items.length > 1) {
       const rest = items.length - show.length;
       const btn = h(`<button class="news-more">${newsOpen ? (rest > 0 ? `+ ${rest} weitere · ` : '') + 'Einklappen ▾' : `+ ${items.length - 1} weitere anzeigen ▴`}</button>`);
       btn.onclick = () => { newsOpen = !newsOpen; upd(); };
       box.appendChild(btn);
     }
+    if (bub && items.length) box.appendChild(bub);
   }
   const un = [
     store.watchCol('bosses', b => { st.bosses = b; upd(); }),
@@ -368,3 +390,7 @@ auth.onChange(u => {
   if (member !== lastMember) { lastMember = member; render(); }
 });
 window.addEventListener('hashchange', render);
+
+// Neue Version erkennen + „Was ist neu?“ (Footer-Link zeigt alle Neuigkeiten)
+startVersionCheck();
+document.querySelector('[data-news]')?.addEventListener('click', e => { e.preventDefault(); openNews(); });

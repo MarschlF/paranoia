@@ -64,6 +64,8 @@ function renderOverview(root) {
     const grid = el.querySelector('[data-grid]');
     const raids = sortRaids(st.raids, st.settings);
     if (!raids.length) { grid.innerHTML = `<div class="empty">Noch keine Raids.${auth.isOfficer ? ' Über „+ Raid" anlegen.' : ''}</div>`; return; }
+    // Nur ein Raid: Raider landen gleich bei den Bossen (Offis behalten die Übersicht zum Verwalten)
+    if (raids.length === 1 && !auth.isOfficer) { location.replace(`#/progress/${encodeURIComponent(raids[0].id)}`); return; }
     grid.innerHTML = raidCardsHtml(raids, st.settings, {
       href: r => `#/progress/${encodeURIComponent(r.id)}`,
       isOfficer: auth.isOfficer,
@@ -106,6 +108,7 @@ function renderRaid(root, raidId) {
     editBoss(null, { raids: st.raids, raidId, nextOrder: raidBosses(st.bosses, raidId, st.settings).length + 1 }));
 
   function draw() {
+    const back = el.querySelector('.back-link'); if (back) back.hidden = !auth.isOfficer && sortRaids(st.raids, st.settings).length === 1;   // nur ein Raid: kein Zurück zur Übersicht
     const raid = st.raids.find(r => r.id === raidId);
     const isCurrent = raidId === st.settings.currentRaid;
     const merged = mergedFor(st, raidId);

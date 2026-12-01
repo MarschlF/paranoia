@@ -7,6 +7,12 @@ import { esc, h, toast, openModal, confirmModal, clsColor, specImg, sortPlayers,
 import { QTYPES, watchMyAnswer, saveAnswer, missingRequired, isEmpty, answerText, newId } from '../polls.js';
 import { RUF } from '../guidereads.js';
 
+// Entwürfe liegen in der Offi-Collection comps (comps/polldraft__<id>) – Raider können sie dort nicht lesen.
+// Beim Veröffentlichen wandern sie nach polls/<id>.
+const DRAFT = 'polldraft__';
+const isDraftId = id => String(id).startsWith(DRAFT);
+const pollFields = p => ({ title: p.title || '', desc: p.desc || '', questions: p.questions || [], by: p.by || '', created: p.created || new Date().toISOString() });
+
 const fmtAt = iso => iso ? new Date(iso).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
 export function render(root, { params = [] } = {}) {
@@ -34,7 +40,7 @@ function renderList(root) {
   let polls = [], mine = {}, answers = [], players = [];
   const mySubs = new Map();
   function syncMine() {
-    for (const p of polls) if (!mySubs.has(p.id)) mySubs.set(p.id, watchMyAnswer(p.id, a => { mine[p.id] = a; draw(); }));
+    for (const p of polls) if (!p.draft && !mySubs.has(p.id)) mySubs.set(p.id, watchMyAnswer(p.id, a => { mine[p.id] = a; draw(); }));
   }
   function draw() {
     const grid = el.querySelector('[data-grid]');
@@ -56,9 +62,18 @@ function renderList(root) {
       </a>`;
     }).join('');
   }
+  let pubs = [], drafts = [], migrated = false;
+  const merge = () => { polls = [...pubs.filter(p => !p.draft), ...drafts]; syncMine(); draw(); };
   const unsubs = [
-    store.watchCol('polls', ps => { polls = ps; syncMine(); draw(); }),
-    ...(officer ? [store.watchCol('pollAnswers', as => { answers = as; draw(); }), store.watchCol('players', ps => { players = ps; draw(); })] : []),
+    store.watchCol('polls', ps => {
+      pubs = ps;
+      // Alte Entwürfe (früher in polls gespeichert) einmalig in die Offi-Collection verschieben
+      if (officer && !migrated) { migrated = true; ps.filter(p => p.draft).forEach(p => store.set('comps', DRAFT + p.id, { ...pollFields(p), draft: true, open: false }).then(() => store.remove('polls', p.id)).catch(() => {})); }
+      merge();
+    }),
+    ...(officer ? [
+      store.watchCol('comps', cs => { drafts = cs.filter(c => isDraftId(c.id)).map(c => ({ ...c, draft: true, open: false })); merge(); }),
+      store.watchCol('pollAnswers', as => { answers = as; draw(); }), store.watchCol('players', ps => { players = ps; draw(); })] : []),
   ];
   return () => { unsubs.forEach(u => u()); mySubs.forEach(u => u()); };
 }
@@ -97,6 +112,7 @@ function renderPoll(root, pollId) {
   });
   $('[data-del]')?.addEventListener('click', async () => {
     if (!await confirmModal('Umfrage löschen?', 'Die Umfrage und alle Antworten werden gelöscht.')) return;
+    if (isDraftId(pollId)) { await store.remove('comps', pollId); toast('Entwurf gelöscht'); location.hash = '#/umfragen'; return; }
     for (const a of answers.filter(a => a.pollId === pollId)) await store.remove('pollAnswers', a.id);
     await store.remove('polls', pollId); toast('Gelöscht'); location.hash = '#/umfragen';
   });
@@ -228,7 +244,7 @@ function renderPoll(root, pollId) {
     };
   }
 
-  const unsubs = [
+  const unsubs = isDraftId(pollId) ? (officer ? [store.watchDoc('comps', pollId, p => { poll = p ? { ...p, draft: true, open: false } : null; draw(); })] : (poll = null, draw(), [])) : [
     store.watchDoc('polls', pollId, p => { poll = p; draw(); }),
     watchMyAnswer(pollId, a => { my = a; if (!editing) draft = structuredClone(a?.answers || {}); draw(); }),
     ...(officer ? [
@@ -338,16 +354,26 @@ export function editPoll(poll, answerCount = 0) {
       if (qs.some(q => QTYPES[q.type]?.options && (q.options || []).length < 2)) { toast('Auswahlfragen brauchen mind. 2 Antworten', 'err'); return true; }
       const data = { title: p.title.trim(), desc: p.desc.trim(), questions: qs.map(q => ({ ...q, label: q.label.trim() })) };
       const publish = !asDraft && (!poll || poll.draft);
-      const state = asDraft ? { draft: true, open: false } : publish ? { draft: false, open: true, created: new Date().toISOString() } : {};
-      if (poll) await store.set('polls', poll.id, { ...data, ...state });
-      else { const id = await store.add('polls', { ...data, ...state, created: new Date().toISOString(), by: auth.user?.name || '' }); location.hash = `#/umfragen/${id}`; }
+      if (asDraft) {
+        // Entwurf → Offi-Collection comps
+        const id = poll && isDraftId(poll.id) ? poll.id : DRAFT + newId();
+        await store.set('comps', id, { ...data, draft: true, open: false, ...(poll ? {} : { created: new Date().toISOString(), by: auth.user?.name || '' }) });
+        if (!poll) location.hash = `#/umfragen/${id}`;
+      } else if (poll && poll.draft) { await publishPoll({ ...poll, ...data }, false); }
+      else if (poll) await store.set('polls', poll.id, data);
+      else { const id = await store.add('polls', { ...data, draft: false, open: true, created: new Date().toISOString(), by: auth.user?.name || '' }); location.hash = `#/umfragen/${id}`; }
       toast(asDraft ? 'Entwurf gespeichert – nur Offis sehen ihn' : publish ? 'Umfrage veröffentlicht' : 'Gespeichert');
   }
 }
 
 /** Entwurf veröffentlichen: ab jetzt sehen alle Raider die Umfrage (und Khadgar meldet sie) */
-async function publishPoll(poll) {
-  if (!await confirmModal('Umfrage veröffentlichen?', `„${poll.title}“ wird für alle Raider sichtbar und kann ab sofort ausgefüllt werden.`, 'Veröffentlichen', 'btn-primary')) return;
-  await store.set('polls', poll.id, { draft: false, open: true, created: new Date().toISOString() });
-  toast('Umfrage veröffentlicht');
+async function publishPoll(poll, ask = true) {
+  if (ask && !await confirmModal('Umfrage veröffentlichen?', `„${poll.title}“ wird für alle Raider sichtbar und kann ab sofort ausgefüllt werden.`, 'Veröffentlichen', 'btn-primary')) return;
+  if (!isDraftId(poll.id)) { await store.set('polls', poll.id, { draft: false, open: true, created: new Date().toISOString() }); if (ask) toast('Umfrage veröffentlicht'); return; }
+  // Entwurf aus comps nach polls kopieren, dann den Entwurf löschen
+  const id = poll.id.slice(DRAFT.length);
+  await store.set('polls', id, { ...pollFields(poll), draft: false, open: true, created: new Date().toISOString() });
+  await store.remove('comps', poll.id);
+  location.hash = `#/umfragen/${id}`;
+  if (ask) toast('Umfrage veröffentlicht');
 }

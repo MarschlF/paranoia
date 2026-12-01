@@ -1,0 +1,18 @@
+{
+  "version": "2026-12-02",
+  "notes": [
+    {
+      "v": "2026-12-02",
+      "date": "Dezember 2026",
+      "items": [
+        { "text": "Neue Version der Seite wird erkannt – dann erscheint unten „Neu laden“. Danach zeigt dieses Fenster, was neu ist." },
+        { "text": "Roster: jede Spec hat eine eigene Animation, wenn man mit der Maus über eine Karte fährt." },
+        { "text": "Nützliches → Addons: Hinweis, wie du dein eigenes UI-Profil einreichen kannst." },
+        { "text": "Menü: alle Offi-Seiten jetzt gesammelt unter „Offi ▾“.", "offi": true },
+        { "text": "Besprechungen: Protokolle der Offi-Runden mit Beschlüssen und Aufgaben zum Abhaken.", "offi": true },
+        { "text": "Raid Comp: Gruppen im Raid-Frame-Look.", "offi": true },
+        { "text": "Umfragen: Entwürfe sind jetzt auch technisch nur für Offis lesbar.", "offi": true }
+      ]
+    }
+  ]
+}

@@ -4,7 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Paranøia · EU Todeswache</title>
-  <meta name="description" content="Paranøia – Mythic Raidgilde auf EU Todeswache.">
+  <meta name="description" content="Mythic-Raidgilde · EU-Todeswache · Horde">
+  <!-- Vorschau beim Teilen (Discord & Co.) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Paranøia">
+  <meta property="og:title" content="Paranøia · Mythic-Raidgilde">
+  <meta property="og:description" content="EU-Todeswache · Horde">
+  <meta property="og:url" content="https://marschlf.github.io/paranoia/">
+  <meta property="og:image" content="https://marschlf.github.io/paranoia/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="de_AT">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -51,11 +62,14 @@
         </div>
         <div class="nav-group nav-internal nav-officer hidden" id="nav-officer">
           <span class="nav-label nav-label-offi">Offi</span>
-          <a href="#/planung" data-route="planung">Raidplanung</a>
-          <a href="#/gear" data-route="gear">Gear</a>
-          <a href="#/vods" data-route="vods">VoDs</a>
-          <a href="#/bewerbungen" data-route="bewerbungen">Bewerbungen</a>
-          <a href="#/besprechungen" data-route="besprechungen">Besprechungen</a>
+          <button class="nav-drop-btn" id="offi-btn" aria-haspopup="true" aria-expanded="false">Offi <span class="caret">▾</span></button>
+          <div class="nav-drop" id="offi-menu">
+            <a href="#/planung" data-route="planung">Raidplanung</a>
+            <a href="#/gear" data-route="gear">Gear</a>
+            <a href="#/vods" data-route="vods">VoDs</a>
+            <a href="#/bewerbungen" data-route="bewerbungen">Bewerbungen</a>
+            <a href="#/besprechungen" data-route="besprechungen">Besprechungen</a>
+          </div>
         </div>
         <div class="nav-auth" id="nav-auth"></div>
       </div>
@@ -80,7 +94,7 @@
         <a href="https://raider.io/guilds/eu/todeswache/Paran%C3%B8ia" target="_blank" rel="noopener">Raider.IO ↗</a>
       </div>
     </div>
-    <div class="foot-copy">© Paranøia · World of Warcraft ist eine Marke von Blizzard Entertainment</div>
+    <div class="foot-copy">© Paranøia · World of Warcraft ist eine Marke von Blizzard Entertainment · <a href="#" data-news>Was ist neu?</a></div>
   </footer>
 
   <div id="modal-root"></div>
