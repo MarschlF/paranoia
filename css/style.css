@@ -2343,3 +2343,53 @@ button.hi-ci { padding: 0; border: 0; cursor: pointer; }
 /* Nützliches → Addons: Hinweis zum Einreichen eigener Profile */
 .addon-share { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 18px; border-radius: var(--radius-sm); background: var(--gold-dim); border-left: 3px solid var(--gold); color: var(--text-2); font-size: 14px; line-height: 1.5; }
 .addon-share b { color: var(--text); }
+
+/* ── Offi → Protokolle (Besprechungen) ─────────────────────── */
+.mt-sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.mt-sec-head h3 { font-family: var(--display); font-size: 17px; margin: 0; }
+.mt-open { margin-bottom: 16px; border-left: 3px solid var(--gold); }
+.mt-todos { display: flex; flex-direction: column; gap: 2px; }
+.mt-todo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 8px; cursor: pointer; font-size: 14.5px; }
+.mt-todo:hover { background: var(--surface-2); }
+.mt-todo input { width: 17px; height: 17px; accent-color: var(--venom); }
+.mt-todo.done .mt-todo-txt { color: var(--text-3); }
+.mt-todo.done .mt-todo-txt .t { text-decoration: line-through; }
+.mt-from { font-size: 12.5px; }
+.mt-from:hover { color: var(--accent); }
+.mt-who { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--accent-dim); color: var(--violet); white-space: nowrap; }
+.mt-due { font-size: 12px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mt-todo.late .mt-due { color: var(--red); font-weight: 600; }
+@media (max-width: 600px) { .mt-todo { grid-template-columns: auto minmax(0, 1fr); } .mt-todo .mt-who, .mt-todo .mt-due { grid-column: 2; justify-self: start; } }
+.mt-list { display: flex; flex-direction: column; gap: 10px; }
+.mt-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 18px; color: inherit; transition: border-color .15s; }
+.mt-card:hover { border-color: var(--accent); }
+.mt-date { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 58px; height: 58px; border-radius: 10px; background: var(--surface-3); line-height: 1.1; flex-shrink: 0; }
+.mt-date b { font-family: var(--display); font-size: 17px; color: var(--text); }
+.mt-date span { font-size: 11.5px; color: var(--text-3); }
+.mt-date.big { width: 70px; height: 70px; }
+.mt-date.big b { font-size: 20px; }
+.mt-title { font-weight: 700; font-size: 16px; color: var(--text); }
+.mt-meta { font-size: 13px; color: var(--text-2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-dec { font-size: 13px; color: var(--venom); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-pills { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.mt-pill { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
+.mt-pill.ok { background: var(--venom-dim); color: var(--venom); }
+@media (max-width: 600px) { .mt-card { grid-template-columns: auto minmax(0, 1fr); } .mt-pills { grid-column: 2; flex-direction: row; align-items: center; } }
+.mt-head { display: flex; gap: 18px; align-items: center; margin-bottom: 16px; }
+.mt-h { font-family: var(--display); font-size: 22px; margin: 0 0 2px; }
+.mt-people { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.mt-person { font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--surface-3); color: var(--text); }
+.mt-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .mt-cols { grid-template-columns: minmax(0, 1fr); } }
+.mt-side { display: flex; flex-direction: column; gap: 16px; }
+.mt-decisions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mt-decisions li { position: relative; padding: 8px 10px 8px 32px; border-radius: 8px; background: var(--venom-dim); color: var(--text); font-size: 14.5px; }
+.mt-decisions li::before { content: '✓'; position: absolute; left: 11px; top: 8px; color: var(--venom); font-weight: 800; }
+.mt-form .textarea { min-height: 0; }
+.mt-who-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.mt-add-who { display: flex; gap: 8px; margin-top: 8px; max-width: 420px; }
+.mt-add-who .input { flex: 1; }
+.mt-todo-edit { display: flex; flex-direction: column; gap: 8px; }
+.mt-todo-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px 150px auto; gap: 8px; align-items: center; }
+@media (max-width: 700px) { .mt-todo-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .mt-todo-row [data-f=text] { grid-column: 1 / -1; } }
+.mt-form-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }

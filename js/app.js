@@ -24,6 +24,7 @@ import * as apply from './pages/apply.js';
 import * as applications from './pages/applications.js';
 import * as legal from './pages/legal.js';
 import * as planning from './pages/planning.js';
+import * as meetings from './pages/meetings.js';
 
 const ROUTES = {
   // access: public = alle · member = Raider auf dem Discord · officer = nur Offiziere
@@ -40,6 +41,7 @@ const ROUTES = {
   'planung':    { page: planning, access: 'officer' },   // Reiter: Comp | Rotation | Loot
   'logs':       { page: logs,     access: 'member' },
   'vods':       { page: vods,     access: 'officer' },
+  'protokolle': { page: meetings, access: 'officer' },   // Offi-Besprechungen
 };
 
 const app = document.getElementById('app');

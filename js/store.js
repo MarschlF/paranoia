@@ -56,6 +56,7 @@ function loadLocal() {
   if (local.settings?.main && !local.settings.main.guideTemplate) { local.settings.main.guideTemplate = structuredClone(SEED_SETTINGS.guideTemplate); saveLocal(); }
   if (local.settings?.main && local.settings.main.raidStart === undefined) { Object.assign(local.settings.main, { raidStart: SEED_SETTINGS.raidStart, raidEnd: SEED_SETTINGS.raidEnd }); saveLocal(); }
   if (!local.addons) { local.addons = demoAddons(); saveLocal(); }
+  if (!local.demoMeetings) { local.comps = { ...(local.comps || {}), ...demoMeetings() }; local.demoMeetings = true; saveLocal(); }
   if (!local.presence) { local.presence = demoPresence(); saveLocal(); }
   if (!local.applications) { local.applications = demoApplications(); local.settings.main.recruit ||= { open: true, classes: ['Evoker', 'Priest', 'Shaman'], text: 'Vor allem Heiler und einen Augmentation-Evoker mit Mythic-Erfahrung.' }; saveLocal(); }
   if (!local.vodsDemo) { local.vodsDemo = 1; if (!Object.keys(local.vods || {}).length) local.vods = demoVods(local.settings?.main || {}); saveLocal(); }
@@ -108,6 +109,25 @@ function demoReads() {
   });
   o['demo-drea'] = { name: 'Drea', reads: { 'entombed-sentinels': { at: at(30), v: 1 } } };   // Discord-Name ≠ Charakter → Offi ordnet zu
   return o;
+}
+/** Offi → Protokolle (nur Demo) */
+function demoMeetings() {
+  const day = n => { const d = new Date(Date.now() + n * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const at = new Date(Date.now() - 2 * 86400000).toISOString();
+  return {
+    meeting__demo1: { kind: 'meeting', date: day(-2), title: 'Offi-Runde vor Season 3', who: ['Demo-Offizier', 'Drea', 'Marschl'], by: 'Marschl', created: at, updated: at,
+      notes: '### Roster\n- Zwei Heiler-Trials laufen bis Ende Dezember\n- **Bench-Regel** für Season 3 klarer kommunizieren\n### Raidzeiten\n- Donnerstag eine halbe Stunde länger in der ersten Woche?\n### Website\n- Beta für alle Raider mit Season-Start',
+      decisions: ['Season 3 mit 2 Tanks und 4 Heilern starten', 'Lootverteilung bleibt beim Council', 'Erste Raidwoche Do bis 23:30'],
+      todos: {
+        t1: { text: 'Bench-Regel als Umfrage an alle Raider', who: 'Drea', due: day(3), done: false, o: 0 },
+        t2: { text: 'Boss Guides für die ersten zwei Bosse vorbereiten', who: 'Marschl', due: day(-1), done: false, o: 1 },
+        t3: { text: 'Trial-Feedback einholen', who: 'Demo-Offizier', due: day(5), done: true, doneBy: 'Demo-Offizier', doneAt: at, o: 2 },
+      } },
+    meeting__demo2: { kind: 'meeting', date: day(-16), title: 'Rückblick Season 2', who: ['Drea', 'Marschl'], by: 'Drea', created: at, updated: at,
+      notes: '- Progress gut, aber zu viele Wipes durch fehlende Defensives\n- Logs-Notizen sollen konsequenter genutzt werden',
+      decisions: ['Defensive-Check nach jedem Raidabend'],
+      todos: { t1: { text: 'Defensive-Check im Discord erklären', who: 'Marschl', due: day(-10), done: true, doneBy: 'Marschl', doneAt: at, o: 0 } } },
+  };
 }
 /** Nützliches → Addons & „Neu bei uns“ (nur Demo) */
 function demoAddons() {
