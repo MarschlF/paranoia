@@ -202,8 +202,6 @@ const BM_CLASS = { DK: 'death_knight', DH: 'demon_hunter' };
 const snake = s => String(s || '').toLowerCase().replace(/\s+/g, '_');
 const BM_TYPES = { trinkets: 'Trinkets', phials: 'Phiolen', potions: 'Tränke', weapon_enchantments: 'Waffen-Verzauberungen', secondary_distributions: 'Sekundärwerte', races: 'Völker' };
 const BM_FIGHT = { castingpatchwerk: '1 Ziel', castingpatchwerk3: '3 Ziele', castingpatchwerk5: '5 Ziele' };
-// Herkunft der Trinkets laut Bloodmallet
-const BM_SRC = { Raid: 'Raid', Dungeon: 'Dungeon', Delve: 'Delve', all: 'Alle' };
 // Farben wie auf bloodmallet.com (eine Farbe pro Itemlevel) – [Hintergrund, Schrift]
 const BM_PAL = [['#7cb5ec', '#0d1520'], ['#8a8a96', '#111'], ['#90ed7d', '#0e1a0c'], ['#f7a35c', '#21130a'], ['#8085e9', '#0d0e22'], ['#f15c80', '#230a10'], ['#e4d354', '#1f1c08'], ['#2b908f', '#fff'], ['#f45b5b', '#230909'], ['#91e8e1', '#0b1d1c']];
 let bmLoading = null;
@@ -218,7 +216,7 @@ const loadBm = () => bmLoading ||= (async () => {
 function renderSims(body) {
   const saved = ls.get('pn-sims') || {};
   let st = { klasse: saved.klasse || '', spec: saved.spec || '', type: saved.type || 'trinkets', fight: saved.fight || 'castingpatchwerk',
-    mode: saved.mode === 'trinket' && auth.isOfficer ? 'trinket' : saved.mode === 'pi' ? 'pi' : 'spec', item: saved.item || '', ilvl: saved.ilvl || 0, ours: saved.ours !== false, hide: Array.isArray(saved.hide) ? saved.hide : [], palette: saved.palette === 'cls' ? 'cls' : 'bm', src: BM_SRC[saved.src] ? saved.src : 'Raid' };
+    mode: saved.mode === 'trinket' && auth.isOfficer ? 'trinket' : saved.mode === 'pi' ? 'pi' : 'spec', item: saved.item || '', ilvl: saved.ilvl || 0, ours: saved.ours !== false, hide: Array.isArray(saved.hide) ? saved.hide : [], palette: saved.palette === 'cls' ? 'cls' : 'bm' };
   let players = [], lootBy = {};
   body.innerHTML = `
     <div class="sims-mode seg" data-mode><button data-v="spec">Nach Spec</button><button data-v="pi">Power Infusion</button>${auth.isOfficer ? '<button data-v="trinket">Nach Trinket <span class="tab-offi">Offi</span></button>' : ''}</div>
@@ -298,8 +296,9 @@ function renderSims(body) {
         tBox.innerHTML = `<div class="card empty"><div class="big">📊</div>Bloodmallet ist gerade nicht erreichbar.</div>`; return;
       }
     }
-    const items = matrix.items.filter(i => st.src === 'all' || i.src === st.src);
-    if (!items.length) { tBox.innerHTML = `<div class="card empty">Keine Trinket-Daten für „${esc(BM_SRC[st.src])}“ gefunden.<p style="margin-top:10px"><button class="btn btn-ghost btn-sm" data-srcall>Alle Trinkets zeigen</button></p></div>`; tBox.querySelector('[data-srcall]').onclick = () => { st.src = 'all'; save(); drawTrinket(); }; return; }
+    // Für die Loot-Verteilung zählen nur Raid-Trinkets (Bloodmallet liefert die Herkunft mit)
+    const items = matrix.items.filter(i => i.src === 'Raid');
+    if (!items.length) { tBox.innerHTML = '<div class="card empty">Keine Raid-Trinkets in den Bloodmallet-Daten gefunden.</div>'; return; }
     if (!items.some(i => i.key === st.item)) st.item = items[0].key;
     const it = items.find(i => i.key === st.item);
     const ourSpecs = new Set(players.filter(p => p.active !== false).map(p => `${p.klasse}|${p.spec}`));
@@ -329,17 +328,16 @@ function renderSims(body) {
     };
     tBox.innerHTML = `
       <div class="card card-pad sims-controls">
-        <div class="field tk-search" style="flex:1;min-width:240px"><label>Trinket <span class="muted">(${items.length})</span></label>
+        <div class="field tk-search" style="flex:1;min-width:240px"><label>Raid-Trinket <span class="muted">(${items.length})</span></label>
           <input class="input" data-item value="${esc(it.name)}" placeholder="🔍 Trinket suchen (Deutsch oder Englisch)…" autocomplete="off" spellcheck="false">
           <div class="tk-sugg" data-sugg hidden></div></div>
-        <div class="field"><label>Herkunft</label><div class="seg" data-src>${Object.entries(BM_SRC).map(([k, v]) => `<button data-v="${k}" class="${k === st.src ? 'on' : ''}">${v}</button>`).join('')}</div></div>
         <div class="field"><label>Farben</label><div class="seg" data-pal><button data-v="bm" class="${st.palette === 'bm' ? 'on' : ''}">Bloodmallet</button><button data-v="cls" class="${st.palette === 'cls' ? 'on' : ''}">Klassenfarbe</button></div></div>
         <div class="field"><label>Ziele</label><div class="seg" data-tfight>${Object.entries(BM_FIGHT).map(([k, v]) => `<button data-v="${k}" class="${k === st.fight ? 'on' : ''}">${v}</button>`).join('')}</div></div>
         <label class="check-row"><input type="checkbox" data-ours ${st.ours ? 'checked' : ''}> nur unser Roster (mit Namen)</label>
       </div>
       <div class="card card-pad">
         <div class="tk-head"><div><div class="tk-title">${it.id ? `<a href="https://www.wowhead.com/de/item=${Number(it.id)}" target="_blank" rel="noopener">${esc(it.name)}</a>` : esc(it.name)}</div>
-          <div class="hint">Mehr Schaden gegenüber keinem Trinket · ${esc(BM_FIGHT[st.fight])} · ${it.src ? esc(BM_SRC[it.src] || it.src) + ' · ' : ''}${st.ours && ourSpecs.size ? `${rows.length} Spieler` : `${rows.length} von ${total} Specs`}</div></div>
+          <div class="hint">Mehr Schaden gegenüber keinem Trinket · ${esc(BM_FIGHT[st.fight])} · ${st.ours && ourSpecs.size ? `${rows.length} Spieler` : `${rows.length} von ${total} Specs`}</div></div>
           <div class="tk-legend" title="Klicken zum Aus-/Einblenden">${levels.map((l, i) => `<button class="${hidden.has(l) ? 'off' : ''}" data-lv="${l}"><i class="${st.palette === 'bm' ? 'pal' : ''}" style="${segStyle(i)}"></i>${l}</button>`).join('')}</div></div>
         <div class="tk-bars">${rows.map(r => `
           <div class="tk-row ${ourSpecs.has(`${r.klasse}|${r.spec}`) ? 'ours' : ''}" style="--cls:${clsColor(r.klasse)}">
@@ -372,7 +370,6 @@ function renderSims(body) {
       else if (e.key === 'Enter' && hits[cur]) { e.preventDefault(); pick(hits[cur].key); }
       else if (e.key === 'Escape') inp.blur();
     };
-    tBox.querySelectorAll('[data-src] button').forEach(b => b.onclick = () => { st.src = b.dataset.v; save(); drawTrinket(); });
     tBox.querySelectorAll('[data-pal] button').forEach(b => b.onclick = () => { st.palette = b.dataset.v; save(); drawTrinket(); });
     tBox.querySelectorAll('[data-tfight] button').forEach(b => b.onclick = () => { if (st.fight !== b.dataset.v) { st.fight = b.dataset.v; matrix = null; save(); drawTrinket(); } });
     tBox.querySelector('[data-ours]').onchange = e => { st.ours = e.target.checked; save(); drawTrinket(); };
