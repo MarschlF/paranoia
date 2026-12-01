@@ -110,7 +110,7 @@ function demoReads() {
   o['demo-drea'] = { name: 'Drea', reads: { 'entombed-sentinels': { at: at(30), v: 1 } } };   // Discord-Name ≠ Charakter → Offi ordnet zu
   return o;
 }
-/** Offi → Protokolle (nur Demo) */
+/** Offi → Besprechungen (nur Demo) */
 function demoMeetings() {
   const day = n => { const d = new Date(Date.now() + n * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const at = new Date(Date.now() - 2 * 86400000).toISOString();

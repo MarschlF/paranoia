@@ -41,7 +41,7 @@ const ROUTES = {
   'planung':    { page: planning, access: 'officer' },   // Reiter: Comp | Rotation | Loot
   'logs':       { page: logs,     access: 'member' },
   'vods':       { page: vods,     access: 'officer' },
-  'protokolle': { page: meetings, access: 'officer' },   // Offi-Besprechungen
+  'besprechungen': { page: meetings, access: 'officer' },   // Offi-Besprechungen (Archiv)
 };
 
 const app = document.getElementById('app');
