@@ -8,7 +8,7 @@
 import { store, auth } from '../store.js';
 import { loadTrinketMatrix, loadPiMatrix } from '../bloodmallet.js';
 import { guessRole } from '../players.js';
-import { esc, h, openModal, toast, safeUrl, md, confirmModal, fmtShort, CLASSES, matchPlayer, specIcon, clsColor, raidDates } from '../ui.js';
+import { esc, h, openModal, toast, safeUrl, md, confirmModal, fmtShort, CLASSES, matchPlayer, specIcon, clsColor } from '../ui.js';
 
 const CATS = {
   pflicht:   { label: 'Pflicht',    hint: 'Muss jeder installiert haben' },
@@ -217,7 +217,7 @@ function renderSims(body) {
   const saved = ls.get('pn-sims') || {};
   let st = { klasse: saved.klasse || '', spec: saved.spec || '', type: saved.type || 'trinkets', fight: saved.fight || 'castingpatchwerk',
     mode: saved.mode === 'trinket' && auth.isOfficer ? 'trinket' : saved.mode === 'pi' ? 'pi' : 'spec', item: saved.item || '', ilvl: saved.ilvl || 0, ours: saved.ours !== false, hide: Array.isArray(saved.hide) ? saved.hide : [], palette: saved.palette === 'cls' ? 'cls' : 'bm' };
-  let players = [], lootBy = {};
+  let players = [];
   body.innerHTML = `
     <div class="sims-mode seg" data-mode><button data-v="spec">Nach Spec</button><button data-v="pi">Power Infusion</button>${auth.isOfficer ? '<button data-v="trinket">Nach Trinket <span class="tab-offi">Offi</span></button>' : ''}</div>
     <div data-trinket hidden></div>
@@ -258,7 +258,7 @@ function renderSims(body) {
   // Namen der eigenen Spieler je Spec (aktive Spieler) – für „nur unser Roster“
   const rosterBySpec = () => { const m = new Map(); players.filter(p => p.active !== false).forEach(p => { const k = `${p.klasse}|${p.spec}`; if (!m.has(k)) m.set(k, []); m.get(k).push(p); }); m.forEach(l => l.sort((a, b) => a.name.localeCompare(b.name))); return m; };
   const fmtPct = v => (v > 0 ? '+' : '') + v.toLocaleString('de-AT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
-  const specCell = (klasse, spec, p, loot) => `<span class="tk-spec">${specIcon(klasse, spec) ? `<img src="${specIcon(klasse, spec)}" alt="">` : ''}${p ? `<b>${esc(p.name)}</b><small>${esc(spec)}${loot != null ? ` · <span title="Items diese Season (Loot Tracker)">${loot} Item${loot === 1 ? '' : 's'}</span>` : ''}</small>` : `<b>${esc(spec)}</b><small>${esc(CLASSES[klasse]?.name || '')}</small>`}</span>`;
+  const specCell = (klasse, spec, p) => `<span class="tk-spec">${specIcon(klasse, spec) ? `<img src="${specIcon(klasse, spec)}" alt="">` : ''}${p ? `<b>${esc(p.name)}</b><small>${esc(spec)}</small>` : `<b>${esc(spec)}</b><small>${esc(CLASSES[klasse]?.name || '')}</small>`}</span>`;
 
   // ── Power Infusion: eigene Balken – mit „nur unser Roster“ stehen die Namen da ──
   async function drawPi() {
@@ -299,7 +299,7 @@ function renderSims(body) {
     // Für die Loot-Verteilung zählen nur Raid-Trinkets (Bloodmallet liefert die Herkunft mit)
     const items = matrix.items.filter(i => i.src === 'Raid');
     if (!items.length) { tBox.innerHTML = '<div class="card empty">Keine Raid-Trinkets in den Bloodmallet-Daten gefunden.</div>'; return; }
-    if (!items.some(i => i.key === st.item)) st.item = items[0].key;
+    if (!items.some(i => i.key === st.item)) st.item = (items.find(i => i.levels.length > 1) || items[0]).key;   // Standard: ein Trinket mit mehreren Itemleveln
     const it = items.find(i => i.key === st.item);
     const ourSpecs = new Set(players.filter(p => p.active !== false).map(p => `${p.klasse}|${p.spec}`));
     const levels = it.levels;
@@ -311,7 +311,7 @@ function renderSims(body) {
       return { ...r, levels: lv, top: lv.at(-1)?.pct ?? 0 };
     }).filter(r => r.levels.length).sort((a, b) => b.top - a.top);
     const total = rows.length;
-    // „nur unser Roster“: eine Zeile pro Spieler (mit Name und Items dieser Season)
+    // „nur unser Roster“: eine Zeile pro Spieler (mit Name)
     if (st.ours && ourSpecs.size) { const roster = rosterBySpec(); rows = rows.flatMap(r => (roster.get(`${r.klasse}|${r.spec}`) || []).map(p => ({ ...r, p }))); }
     const max = Math.max(0.1, ...rows.map(r => r.top));
     const fmt = v => (v > 0 ? '+' : '') + v.toLocaleString('de-AT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
@@ -341,7 +341,7 @@ function renderSims(body) {
           <div class="tk-legend" title="Klicken zum Aus-/Einblenden">${levels.map((l, i) => `<button class="${hidden.has(l) ? 'off' : ''}" data-lv="${l}"><i class="${st.palette === 'bm' ? 'pal' : ''}" style="${segStyle(i)}"></i>${l}</button>`).join('')}</div></div>
         <div class="tk-bars">${rows.map(r => `
           <div class="tk-row ${ourSpecs.has(`${r.klasse}|${r.spec}`) ? 'ours' : ''}" style="--cls:${clsColor(r.klasse)}">
-            ${specCell(r.klasse, r.spec, r.p, r.p && auth.isOfficer ? (lootBy[r.p.id] || 0) : null)}
+            ${specCell(r.klasse, r.spec, r.p)}
             <div class="tk-bar stack">${bar(r)}</div>
             <span class="tk-val ${r.top < 0 ? 'neg' : ''}" title="${r.levels.map(l => `${l.ilvl}: ${fmt(l.pct)}`).join(' · ')}">${fmt(r.top)}</span>
           </div>`).join('') || '<p class="muted">Keine Spieler aus dem Roster mit Daten für dieses Trinket (Heiler simuliert Bloodmallet nicht).</p>'}</div>
@@ -410,13 +410,5 @@ function renderSims(body) {
     if (first && !st.klasse) { const me = matchPlayer(ps.filter(p => p.active !== false), auth.user?.name); st.klasse = me?.klasse || 'Warrior'; st.spec = me?.spec || ''; }
     if (first) setMode();
   })];
-  // Offis: Items pro Spieler in dieser Season (aus dem Loot Tracker) – für die Trinket-Ansicht
-  if (auth.isOfficer) {
-    let settings = null, days = [];
-    const count = () => { const dates = new Set(raidDates(settings)); lootBy = {};
-      days.filter(d => !dates.size || dates.has(d.id)).forEach(d => Object.entries(d.loot || {}).forEach(([pid, n]) => { lootBy[pid] = (lootBy[pid] || 0) + Number(n || 0); }));
-      if (st.mode === 'trinket' && matrix) drawTrinket(); };
-    unsubs.push(store.watchDoc('settings', 'main', x => { settings = x; count(); }), store.watchCol('raidDays', ds => { days = ds; count(); }, () => {}));
-  }
   return () => unsubs.forEach(u => { try { u(); } catch {} });
 }
