@@ -57,6 +57,7 @@ function loadLocal() {
   if (local.settings?.main && local.settings.main.raidStart === undefined) { Object.assign(local.settings.main, { raidStart: SEED_SETTINGS.raidStart, raidEnd: SEED_SETTINGS.raidEnd }); saveLocal(); }
   if (!local.addons) { local.addons = demoAddons(); saveLocal(); }
   if (!local.demoMeetings) { local.comps = { ...(local.comps || {}), ...demoMeetings() }; local.demoMeetings = true; saveLocal(); }
+  if (!local.demoMeetingPlan) { local.comps = { ...(local.comps || {}), ...demoMeetingPlan() }; local.demoMeetingPlan = true; saveLocal(); }
   if (!local.presence) { local.presence = demoPresence(); saveLocal(); }
   if (!local.applications) { local.applications = demoApplications(); local.settings.main.recruit ||= { open: true, classes: ['Evoker', 'Priest', 'Shaman'], text: 'Vor allem Heiler und einen Augmentation-Evoker mit Mythic-Erfahrung.' }; saveLocal(); }
   if (!local.vodsDemo) { local.vodsDemo = 1; if (!Object.keys(local.vods || {}).length) local.vods = demoVods(local.settings?.main || {}); saveLocal(); }
@@ -109,6 +110,17 @@ function demoReads() {
   });
   o['demo-drea'] = { name: 'Drea', reads: { 'entombed-sentinels': { at: at(30), v: 1 } } };   // Discord-Name ≠ Charakter → Offi ordnet zu
   return o;
+}
+/** Offi → Besprechungen: geplante Besprechung als Entwurf mit Tagesordnung (nur Demo) */
+function demoMeetingPlan() {
+  const d = new Date(Date.now() + 4 * 86400000), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const at = new Date().toISOString();
+  return { meeting__demoplan: { kind: 'meeting', status: 'plan', date: day, title: 'Offi-Runde Season-3-Start', who: [], by: 'Marschl', created: at, updated: at, notes: '', decisions: [], todos: {},
+    agenda: {
+      a1: { text: 'Roster für den Season-Start: wer ist Core, wer Rotation?', by: 'Marschl', at, done: false, o: 0 },
+      a2: { text: 'Lootregeln für die erste Woche', by: 'Drea', at, done: false, o: 1 },
+      a3: { text: 'Raidzeiten: Donnerstag länger?', by: 'Demo-Offizier', at, done: false, o: 2 },
+    } } };
 }
 /** Offi → Besprechungen (nur Demo) */
 function demoMeetings() {

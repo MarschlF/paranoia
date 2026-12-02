@@ -2,7 +2,9 @@
 //  Besprechungen (Offi): Archiv mit Teilnehmern, Notizen, Beschlüssen und Aufgaben
 //  Gespeichert in der Offi-Collection comps (keine neue Firestore-Regel nötig):
 //  comps/meeting__<id> { kind:'meeting', date, title, who:[], notes, decisions:[],
-//                        todos:{ <tid>: { text, who, due, done, doneBy, doneAt, o } }, by, created, updated, updatedBy }
+//                        todos:{ <tid>: { text, who, due, done, doneBy, doneAt, o } }, by, created, updated, updatedBy,
+//                        status: 'plan' (Entwurf, geplant) | 'done' (Protokoll; fehlt bei alten = done),
+//                        agenda:{ <aid>: { text, by, at, done, o } } }   ← Tagesordnung, jeder Offi kann vorab Punkte ergänzen
 //  Bleiben dauerhaft gespeichert (Archiv), bis ein Offi sie löscht – keine automatische Löschung.
 //  #/besprechungen · #/besprechungen/neu · #/besprechungen/<id> · #/besprechungen/<id>/bearbeiten
 // ─────────────────────────────────────────────────────────────
@@ -15,6 +17,8 @@ const todoList = m => Object.entries(m.todos || {}).map(([tid, t]) => ({ tid, ..
 const nowIso = () => new Date().toISOString();
 const fmtDay = iso => { const d = parseIso(iso); return `${WD[d.getDay()]}, ${fmtDate(iso)}`; };
 const overdue = t => !t.done && t.due && t.due < todayIso();
+const isPlan = m => m.status === 'plan';
+const agendaList = m => Object.entries(m.agenda || {}).map(([aid, a]) => ({ aid, ...a })).sort((a, b) => (a.o ?? 0) - (b.o ?? 0) || String(a.at).localeCompare(String(b.at)));
 
 export function render(root, { params = [] } = {}) {
   const el = h(`
@@ -48,14 +52,17 @@ export function render(root, { params = [] } = {}) {
   // ── Übersicht: offene Aufgaben + alle Besprechungen ─────────
   function drawList() {
     actions.innerHTML = '<a class="btn btn-primary" href="#/besprechungen/neu">+ Neue Besprechung</a>';
-    const meetings = [...list].sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    const open = meetings.flatMap(m => todoList(m).filter(t => !t.done).map(t => ({ ...t, m })))
+    const plans = list.filter(isPlan).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const meetings = list.filter(m => !isPlan(m)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const open = [...plans, ...meetings].flatMap(m => todoList(m).filter(t => !t.done).map(t => ({ ...t, m })))
       .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
-    if (!meetings.length) {
+    if (!meetings.length && !plans.length) {
       body.innerHTML = `<div class="empty"><div class="big">📝</div>Noch keine Besprechung eingetragen.<br><span class="muted">Oben rechts „+ Neue Besprechung“.</span></div>`;
       return;
     }
     body.innerHTML = `
+      ${plans.length ? `<div class="mt-arch-head"><h3>Geplant <span class="muted">${plans.length}</span></h3><span class="muted">Entwürfe – Punkte für die Tagesordnung können alle Offis ergänzen</span></div>
+      <section class="mt-list mt-plans">${plans.map(cardHtml).join('')}</section>` : ''}
       <section class="card card-pad mt-open">
         <div class="mt-sec-head"><h3>Offene Aufgaben</h3><span class="muted">${open.length ? `${open.length} offen` : 'alles erledigt'}</span></div>
         ${open.length ? `<div class="mt-todos">${open.map(t => todoRow(t, t.m)).join('')}</div>` : '<p class="muted" style="margin:0">Keine offenen Aufgaben – stark.</p>'}
@@ -64,7 +71,7 @@ export function render(root, { params = [] } = {}) {
       <section class="mt-list" data-arch></section>`;
     const drawArch = () => {
       const q = fold(query);
-      const hit = m => !q || fold([m.title, m.notes, ...(m.who || []), ...(m.decisions || []), ...todoList(m).map(t => `${t.text} ${t.who}`)].join(' ')).includes(q);
+      const hit = m => !q || fold([m.title, m.notes, ...(m.who || []), ...(m.decisions || []), ...todoList(m).map(t => `${t.text} ${t.who}`), ...agendaList(m).map(a => a.text)].join(' ')).includes(q);
       const shown = meetings.filter(hit);
       let month = '';
       body.querySelector('[data-arch]').innerHTML = shown.map(m => {
@@ -72,7 +79,7 @@ export function render(root, { params = [] } = {}) {
         const head = mk !== month ? `<div class="mt-month">${esc(mk)}</div>` : '';
         month = mk;
         return head + cardHtml(m);
-      }).join('') || '<div class="empty">Nichts gefunden.</div>';
+      }).join('') || `<div class="empty">${meetings.length ? 'Nichts gefunden.' : 'Noch keine abgeschlossene Besprechung.'}</div>`;
     };
     const qi = body.querySelector('[data-q]');
     qi.oninput = () => { query = qi.value; drawArch(); };
@@ -81,7 +88,15 @@ export function render(root, { params = [] } = {}) {
   }
 
   function cardHtml(m) {
-    const td = todoList(m), done = td.filter(t => t.done).length;
+    const td = todoList(m), done = td.filter(t => t.done).length, ag = agendaList(m);
+    if (isPlan(m)) return `<a class="card mt-card plan" href="#/besprechungen/${esc(m.id.slice(PREFIX.length))}">
+      <div class="mt-date"><b>${esc(fmtDate(m.date).slice(0, 5))}</b><span>${esc(WD[parseIso(m.date).getDay()])}</span></div>
+      <div class="mt-main">
+        <div class="mt-title">${esc(m.title || 'Besprechung')}</div>
+        <div class="mt-meta">${ag.length ? `Tagesordnung: ${esc(ag.slice(0, 3).map(a => a.text).join(' · '))}${ag.length > 3 ? ' …' : ''}` : '<span class="muted">Noch keine Punkte auf der Tagesordnung</span>'}</div>
+      </div>
+      <div class="mt-pills"><span class="mt-pill plan">Entwurf</span><span class="mt-pill">${ag.length} Punkt${ag.length === 1 ? '' : 'e'}</span></div>
+    </a>`;
     return `<a class="card mt-card" href="#/besprechungen/${esc(m.id.slice(PREFIX.length))}">
       <div class="mt-date"><b>${esc(fmtDate(m.date).slice(0, 5))}</b><span>${esc(WD[parseIso(m.date).getDay()])}</span></div>
       <div class="mt-main">
@@ -118,23 +133,38 @@ export function render(root, { params = [] } = {}) {
 
   // ── Detail ────────────────────────────────────────────────
   function drawDetail(m) {
-    const short = m.id.slice(PREFIX.length);
-    actions.innerHTML = `<a class="btn btn-ghost" href="#/besprechungen">← Übersicht</a><a class="btn btn-primary" href="#/besprechungen/${esc(short)}/bearbeiten">Bearbeiten</a>`;
-    const td = todoList(m);
+    const short = m.id.slice(PREFIX.length), plan = isPlan(m);
+    actions.innerHTML = `<a class="btn btn-ghost" href="#/besprechungen">← Übersicht</a><a class="btn ${plan ? 'btn-ghost' : 'btn-primary'}" href="#/besprechungen/${esc(short)}/bearbeiten">Bearbeiten</a>${plan ? '<button class="btn btn-primary" data-finish>Besprechung abschließen</button>' : ''}`;
+    // Live-Aktualisierung: was gerade im Tagesordnungs-Feld getippt wird, bleibt erhalten
+    const prevIn = body.querySelector('[data-agenda-in]'), typed = prevIn?.value || '', hadFocus = document.activeElement === prevIn;
+    const td = todoList(m), ag = agendaList(m);
+    const agendaHtml = (plan || ag.length) ? `
+        <section class="card card-pad mt-agenda">
+          <div class="mt-sec-head"><h3>Tagesordnung</h3><span class="muted">${ag.length ? `${ag.filter(a => a.done).length}/${ag.length} besprochen` : ''}</span></div>
+          ${ag.length ? `<div class="mt-todos">${ag.map((a, i) => `
+            <label class="mt-todo mt-ag ${a.done ? 'done' : ''}">
+              <input type="checkbox" data-ag="${esc(a.aid)}" ${a.done ? 'checked' : ''} title="Als besprochen abhaken">
+              <span class="mt-todo-txt"><span class="mt-ag-n">${i + 1}.</span> <span class="t">${esc(a.text)}</span></span>
+              ${a.by ? `<span class="mt-who" title="eingebracht von">${esc(a.by)}</span>` : '<span></span>'}
+              ${plan ? `<button type="button" class="icon-btn" data-ag-rm="${esc(a.aid)}" title="Punkt entfernen">✕</button>` : '<span></span>'}
+            </label>`).join('')}</div>` : '<p class="muted" style="margin:0 0 4px">Noch keine Punkte – trag unten ein, was besprochen werden soll.</p>'}
+          ${plan ? `<form class="mt-ag-add" data-agenda-form><input class="input" data-agenda-in maxlength="200" placeholder="Punkt für die Tagesordnung …"><button class="btn btn-ghost btn-sm">+ Punkt</button></form>` : ''}
+        </section>` : '';
     body.innerHTML = `
       <article class="mt-detail">
-        <header class="card card-pad mt-head">
+        <header class="card card-pad mt-head ${plan ? 'plan' : ''}">
           <div class="mt-date big"><b>${esc(fmtDate(m.date).slice(0, 5))}</b><span>${esc(String(m.date).slice(0, 4))}</span></div>
           <div>
-            <h3 class="mt-h">${esc(m.title || 'Besprechung')}</h3>
-            <div class="muted">${esc(fmtDay(m.date))}${m.by ? ` · geschrieben von ${esc(m.by)}` : ''}${m.updatedBy && m.updatedBy !== m.by ? ` · zuletzt bearbeitet von ${esc(m.updatedBy)}` : ''}</div>
-            <div class="mt-people">${(m.who || []).map(n => `<span class="mt-person">${esc(n)}</span>`).join('') || '<span class="muted">Teilnehmer nicht eingetragen</span>'}</div>
+            <h3 class="mt-h">${plan ? '<span class="mt-pill plan">Entwurf</span> ' : ''}${esc(m.title || 'Besprechung')}</h3>
+            <div class="muted">${plan ? 'geplant für ' : ''}${esc(fmtDay(m.date))}${m.by ? ` · ${plan ? 'angelegt' : 'geschrieben'} von ${esc(m.by)}` : ''}${m.updatedBy && m.updatedBy !== m.by ? ` · zuletzt bearbeitet von ${esc(m.updatedBy)}` : ''}</div>
+            <div class="mt-people">${(m.who || []).map(n => `<span class="mt-person">${esc(n)}</span>`).join('') || `<span class="muted">${plan ? 'Teilnehmer trägst du beim Abschließen ein' : 'Teilnehmer nicht eingetragen'}</span>`}</div>
           </div>
         </header>
+        ${agendaHtml}
         <div class="mt-cols">
           <section class="card card-pad">
             <div class="mt-sec-head"><h3>Besprochen</h3></div>
-            ${m.notes ? `<div class="prose">${md(m.notes)}</div>` : '<p class="muted" style="margin:0">Keine Notizen.</p>'}
+            ${m.notes ? `<div class="prose">${md(m.notes)}</div>` : `<p class="muted" style="margin:0">${plan ? 'Noch keine Notizen – während der Besprechung über „Bearbeiten“ mitschreiben.' : 'Keine Notizen.'}</p>`}
           </section>
           <div class="mt-side">
             <section class="card card-pad">
@@ -149,6 +179,36 @@ export function render(root, { params = [] } = {}) {
         </div>
       </article>`;
     bindTodos();
+    // Tagesordnung: abhaken, entfernen, neue Punkte (einzeln gespeichert → mehrere Offis gleichzeitig kein Problem)
+    body.querySelectorAll('[data-ag]').forEach(cb => cb.onchange = () => {
+      const a = m.agenda?.[cb.dataset.ag]; if (!a) return;
+      store.setMapField('comps', m.id, 'agenda', cb.dataset.ag, { ...a, done: cb.checked }).catch(() => { toast('Konnte nicht speichern', 'err'); cb.checked = !cb.checked; });
+    });
+    body.querySelectorAll('[data-ag-rm]').forEach(b => b.onclick = async e => {
+      e.preventDefault();
+      const a = m.agenda?.[b.dataset.agRm]; if (!a) return;
+      if (!(await confirmModal('Punkt entfernen?', `„${a.text}“ wird von der Tagesordnung genommen.`, 'Entfernen'))) return;
+      store.setMapField('comps', m.id, 'agenda', b.dataset.agRm, null);
+    });
+    const af = body.querySelector('[data-agenda-form]');
+    if (af) {
+      const inp = af.querySelector('[data-agenda-in]');
+      inp.value = typed; if (hadFocus) inp.focus();
+      af.onsubmit = async e => {
+        e.preventDefault();
+        const text = inp.value.trim(); if (!text) return;
+        inp.value = '';
+        try { await store.setMapField('comps', m.id, 'agenda', newId(), { text, by: auth.user?.name || '', at: nowIso(), done: false, o: ag.length }); }
+        catch (err) { console.error(err); toast('Konnte nicht speichern', 'err'); inp.value = text; }
+        inp.focus();
+      };
+    }
+    actions.querySelector('[data-finish]')?.addEventListener('click', async () => {
+      if (!(await confirmModal('Besprechung abschließen?', 'Der Entwurf wird zum Protokoll und landet im Archiv. Teilnehmer, Notizen, Beschlüsse und Aufgaben kannst du danach weiter bearbeiten.', 'Abschließen', 'btn-primary'))) return;
+      await store.set('comps', m.id, { status: 'done', updated: nowIso(), updatedBy: auth.user?.name || '' });
+      toast('Besprechung abgeschlossen');
+      location.hash = `#/besprechungen/${short}/bearbeiten`;
+    });
   }
 
   // ── Anlegen / Bearbeiten ─────────────────────────────────
@@ -167,6 +227,8 @@ export function render(root, { params = [] } = {}) {
         <div class="form-grid">
           <div class="field"><label>Datum</label><input class="input" type="date" name="date" value="${esc(m?.date || todayIso())}" required></div>
           <div class="field"><label>Titel</label><input class="input" name="title" maxlength="80" value="${esc(m?.title || '')}" placeholder="z. B. Offi-Runde vor Season 3"></div>
+          ${m ? '' : `<div class="field full"><label>Tagesordnung <span class="muted">(ein Punkt pro Zeile – für einen Entwurf; weitere Punkte können alle Offis später ergänzen)</span></label>
+            <textarea class="textarea" name="agenda" rows="4" placeholder="Roster für Season 3&#10;Lootregeln&#10;Raidzeiten in der ersten Woche"></textarea></div>`}
           <div class="field full"><label>Teilnehmer <span class="muted">(anklicken zum An-/Abwählen)</span></label>
             <div class="mt-who-pick" data-who></div>
             <div class="mt-add-who"><input class="input" data-newwho maxlength="30" placeholder="Name hinzufügen …"><button type="button" class="btn btn-ghost btn-sm" data-addwho>+ Hinzufügen</button></div>
@@ -182,7 +244,8 @@ export function render(root, { params = [] } = {}) {
         </div>
         <div class="mt-form-foot">
           ${m ? '<button type="button" class="btn btn-danger" data-del>Löschen</button>' : '<span></span>'}
-          <button type="submit" class="btn btn-primary">Speichern</button>
+          <span class="mt-foot-btns">${!m || isPlan(m) ? `<button type="submit" class="btn btn-ghost" data-as="plan">Als Entwurf speichern</button>
+          <button type="submit" class="btn btn-primary" data-as="done">${m ? 'Speichern & abschließen' : 'Als Protokoll speichern'}</button>` : '<button type="submit" class="btn btn-primary" data-as="done">Speichern</button>'}</span>
         </div>
       </form>`;
     const form = body.querySelector('form');
@@ -237,12 +300,17 @@ export function render(root, { params = [] } = {}) {
         todos: todoMap, updated: nowIso(), updatedBy: auth.user?.name || '',
       };
       const docId = m ? m.id : PREFIX + newId();
-      if (!m) Object.assign(data, { by: auth.user?.name || '', created: nowIso() });
+      data.status = e.submitter?.dataset.as === 'plan' ? 'plan' : 'done';
+      if (!m) {
+        Object.assign(data, { by: auth.user?.name || '', created: nowIso() });
+        const pts = v('agenda').split('\n').map(x => x.trim().replace(/^[-•]\s*/, '')).filter(Boolean);
+        if (pts.length) data.agenda = Object.fromEntries(pts.map((text, i) => [newId() + i, { text, by: auth.user?.name || '', at: nowIso(), done: false, o: i }]));
+      }
       try {
         await store.set('comps', docId, data);
         // Firestore führt Maps beim Speichern zusammen – entfernte Aufgaben ausdrücklich löschen
         await Promise.all(Object.keys(prev).filter(tid => !todoMap[tid]).map(tid => store.setMapField('comps', docId, 'todos', tid, null)));
-        toast('Gespeichert');
+        toast(data.status === 'plan' ? 'Entwurf gespeichert – alle Offis können Punkte ergänzen' : 'Gespeichert');
         location.hash = '#/besprechungen/' + docId.slice(PREFIX.length);
       } catch (err) { console.error(err); toast('Konnte nicht speichern', 'err'); }
     };

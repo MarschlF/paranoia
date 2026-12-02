@@ -2218,3 +2218,18 @@ button.hi-ci { padding: 0; border: 0; cursor: pointer; }
 .tk-cell.neg { color: var(--red); background: var(--red-dim); }
 .tk-cell.none { color: var(--text-3); background: var(--surface-2); }
 .tk-table tbody tr:hover td { filter: brightness(1.15); }
+
+/* Besprechungen: Entwurf (geplant) mit Tagesordnung */
+.mt-pill.plan { background: var(--gold-dim); color: var(--gold); }
+.mt-card.plan { border-color: color-mix(in srgb, var(--gold) 35%, var(--line)); }
+.mt-card.plan .mt-date { background: var(--gold-dim); }
+.mt-card.plan .mt-date b { color: var(--gold); }
+.mt-plans { margin-bottom: 18px; }
+.mt-head.plan { border-left: 3px solid var(--gold); }
+.mt-h .mt-pill { vertical-align: 3px; font-family: var(--font, inherit); }
+.mt-agenda { margin-bottom: 16px; }
+.mt-ag-n { color: var(--text-3); font-variant-numeric: tabular-nums; margin-right: 2px; }
+.mt-ag .icon-btn { width: 28px; height: 28px; }
+.mt-ag-add { display: flex; gap: 8px; margin-top: 10px; }
+.mt-ag-add .input { flex: 1; }
+.mt-foot-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
