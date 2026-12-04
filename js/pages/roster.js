@@ -18,7 +18,10 @@ export function render(root) {
         <div class="page-actions">${auth.isOfficer ? '<button class="btn btn-ghost" data-manage>Spieler verwalten</button>' : ''}</div>
       </div>
       <div class="card roster-cls hidden" data-cls-strip></div>
-      <div data-list><div class="loading">Lade Roster…</div></div>
+      <div class="roster-layout">
+        <div data-list><div class="loading">Lade Roster…</div></div>
+        <aside class="card roster-reserve hidden" data-reserve></aside>
+      </div>
     </div>`);
   root.appendChild(el);
   el.querySelector('[data-manage]')?.addEventListener('click', openPlayerManager);
@@ -26,9 +29,11 @@ export function render(root) {
   let players = [], pres = [], reads = [], raidName = '', clsFilter = '';
 
   const draw = () => {
-    const active = players.filter(p => p.active !== false);
+    // Reserve (Status „Reserve“) steht rechts daneben und zählt nicht zum Kader
+    const all = players.filter(p => p.active !== false);
+    const active = all.filter(p => p.status !== 'Reserve'), reserveAll = all.filter(p => p.status === 'Reserve');
     const cnt = r => active.filter(p => r.includes(p.rolle)).length;
-    el.querySelector('[data-sub]').textContent = `${active.length} Raider · ${cnt(['Tank'])} Tanks · ${cnt(['Healer'])} Heiler · ${cnt(['mDD', 'rDD'])} DPS`;
+    el.querySelector('[data-sub]').textContent = `${active.length} Raider · ${cnt(['Tank'])} Tanks · ${cnt(['Healer'])} Heiler · ${cnt(['mDD', 'rDD'])} DPS${reserveAll.length ? ` · ${reserveAll.length} in Reserve` : ''}`;
     // Klassen-Leiste: Hover zeigt die Spieler, Klick filtert das Roster
     if (clsFilter && !active.some(p => p.klasse === clsFilter)) clsFilter = '';
     const strip = el.querySelector('[data-cls-strip]');
@@ -38,6 +43,19 @@ export function render(root) {
     strip.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { clsFilter = clsFilter === b.dataset.cls ? '' : b.dataset.cls; draw(); });
     strip.querySelector('[data-cls-reset]')?.addEventListener('click', () => { clsFilter = ''; draw(); });
     const shown = clsFilter ? active.filter(p => p.klasse === clsFilter) : active;
+    const reserve = (clsFilter ? reserveAll.filter(p => p.klasse === clsFilter) : reserveAll).sort((a, b) => (ROLES[a.rolle]?.order ?? 9) - (ROLES[b.rolle]?.order ?? 9) || a.name.localeCompare(b.name));
+    const rbox = el.querySelector('[data-reserve]');
+    rbox.classList.toggle('hidden', !reserveAll.length && !auth.isOfficer);
+    el.querySelector('.roster-layout').classList.toggle('with-reserve', !rbox.classList.contains('hidden'));
+    rbox.innerHTML = `<div class="rr-head"><span class="rr-title">Reserve</span><span class="count">${reserve.length}</span></div>
+      <p class="rr-sub">Springen ein, wenn jemand fehlt</p>
+      ${reserve.length ? `<div class="rr-list">${reserve.map(p => `
+        <div class="rr-row clickable" style="--cls:${clsColor(p.klasse)}" data-pid="${esc(p.id)}" role="button" tabindex="0" title="Details zu ${esc(p.name)}">
+          ${specIcon(p.klasse, p.spec) ? `<img src="${specIcon(p.klasse, p.spec)}" alt="" loading="lazy">` : `<span class="rr-abbr">${esc(CLASSES[p.klasse]?.abbr || '?')}</span>`}
+          <span class="rr-who"><b>${esc(p.name)}</b><small>${esc(p.spec || '')} ${esc(CLASSES[p.klasse]?.name || '')}</small></span>
+          <span class="rr-role">${esc(ROLES[p.rolle]?.label?.replace(/s$/, '') || '')}</span>
+        </div>`).join('')}</div>`
+        : `<p class="muted rr-empty">${clsFilter ? 'Niemand dieser Klasse in Reserve.' : 'Noch niemand in Reserve. Unter „Spieler verwalten“ den Status auf „Reserve“ stellen.'}</p>`}`;
     const list = el.querySelector('[data-list]');
     if (!players.length && auth.isOfficer) {
       list.innerHTML = `<div class="empty"><div class="big">📥</div><p style="margin-bottom:14px">Noch keine Daten in der Datenbank.</p>
@@ -47,7 +65,7 @@ export function render(root) {
       };
       return;
     }
-    if (!shown.length) { list.innerHTML = '<div class="empty"><div class="big">👥</div>Noch keine Spieler im Roster.</div>'; return; }
+    if (!shown.length) { list.innerHTML = '<div class="empty"><div class="big">👥</div>Noch keine Spieler im Roster.</div>'; bindOpen(rbox); return; }
 
     // Online-Status pro Spieler (nur Offis)
     const seen = new Map();
@@ -78,12 +96,16 @@ export function render(root) {
         </div>`;
     }).join('');
     list.querySelectorAll('.player-card[data-fx]').forEach(attachFx);
-    list.querySelectorAll('[data-pid]').forEach(c => {
+    bindOpen(list, seen); bindOpen(rbox, seen);
+  };
+  // Karte/Zeile anklicken → Spieler-Details
+  function bindOpen(box, seen = new Map()) {
+    box.querySelectorAll('[data-pid]').forEach(c => {
       const open = () => { const p = players.find(x => x.id === c.dataset.pid); if (p) openPlayer(p, seen.get(p.id), raidName); };
       c.onclick = open;
       c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
     });
-  };
+  }
 
   const unsubs = [store.watchCol('players', ps => { players = ps; draw(); }), store.watchDoc('settings', 'main', st => { raidName = st?.raidName || ''; })];
   if (auth.isOfficer) {

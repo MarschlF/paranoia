@@ -57,6 +57,14 @@ function loadLocal() {
   if (local.settings?.main && local.settings.main.raidStart === undefined) { Object.assign(local.settings.main, { raidStart: SEED_SETTINGS.raidStart, raidEnd: SEED_SETTINGS.raidEnd }); saveLocal(); }
   if (!local.addons) { local.addons = demoAddons(); saveLocal(); }
   if (!local.demoMeetings) { local.comps = { ...(local.comps || {}), ...demoMeetings() }; local.demoMeetings = true; saveLocal(); }
+  if (!local.demoReserve) {   // Roster → Reserve (nur Demo)
+    Object.assign(local.players ||= {}, {
+      res1: { name: 'Thalgrim', klasse: 'Warrior', spec: 'Protection', rolle: 'Tank', status: 'Reserve', active: true },
+      res2: { name: 'Elunara', klasse: 'Druid', spec: 'Restoration', rolle: 'Healer', status: 'Reserve', active: true },
+      res3: { name: 'Vexra', klasse: 'Evoker', spec: 'Augmentation', rolle: 'rDD', status: 'Reserve', active: true },
+    });
+    local.demoReserve = true; saveLocal();
+  }
   if (!local.demoMeetingPlan) { local.comps = { ...(local.comps || {}), ...demoMeetingPlan() }; local.demoMeetingPlan = true; saveLocal(); }
   if (!local.presence) { local.presence = demoPresence(); saveLocal(); }
   if (!local.applications) { local.applications = demoApplications(); local.settings.main.recruit ||= { open: true, classes: ['Evoker', 'Priest', 'Shaman'], text: 'Vor allem Heiler und einen Augmentation-Evoker mit Mythic-Erfahrung.' }; saveLocal(); }

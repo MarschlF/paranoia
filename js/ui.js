@@ -30,6 +30,7 @@ export const STATUSES = {
   Rotation: { label: 'Rotation', order: 1 },
   Heroic:   { label: 'Heroic',   order: 2 },
   Bench:    { label: 'Bench',    order: 3 },
+  Reserve:  { label: 'Reserve',  order: 4 },   // Roster: eigene Spalte rechts, zählt nicht zum Kader
 };
 
 export const clsColor = (k) => CLASSES[k]?.color || '#888';

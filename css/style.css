@@ -2233,3 +2233,25 @@ button.hi-ci { padding: 0; border: 0; cursor: pointer; }
 .mt-ag-add { display: flex; gap: 8px; margin-top: 10px; }
 .mt-ag-add .input { flex: 1; }
 .mt-foot-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Roster: Reserve als Spalte rechts (am Handy darunter) */
+.roster-layout.with-reserve { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 22px; align-items: start; }
+@media (max-width: 1000px) { .roster-layout.with-reserve { grid-template-columns: minmax(0, 1fr); } }
+.roster-reserve { padding: 16px; position: sticky; top: calc(var(--nav-h) + 14px); border-color: color-mix(in srgb, var(--gold) 28%, var(--line)); }
+@media (max-width: 1000px) { .roster-reserve { position: static; } }
+.st-Reserve { background: var(--gold-dim); color: var(--gold); }
+.rr-head { display: flex; align-items: baseline; gap: 8px; }
+.rr-title { font-family: var(--display); font-size: 17px; font-weight: 700; color: var(--gold); }
+.rr-head .count { color: var(--text-3); font-weight: 600; }
+.rr-sub { font-size: 12.5px; color: var(--text-3); margin: 2px 0 12px; }
+.rr-list { display: flex; flex-direction: column; gap: 6px; }
+.rr-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 10px; background: var(--surface-2);
+  border-left: 3px solid var(--cls); cursor: pointer; transition: background .15s; }
+.rr-row:hover { background: var(--surface-3); }
+.rr-row:focus-visible { outline: 2px solid var(--cls); outline-offset: 2px; }
+.rr-row img, .rr-abbr { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--surface-3); }
+.rr-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.rr-who b { color: var(--cls); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rr-who small { color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rr-role { font-size: 11px; font-weight: 700; color: var(--text-3); white-space: nowrap; }
+.rr-empty { font-size: 13px; margin: 0; }

@@ -177,7 +177,7 @@ export function render(root) {
   }
   /** Roster: Anzahl, Rollen, Klassenverteilung als Balken */
   function drawRoster(players) {
-    const active = players.filter(p => p.active !== false);
+    const active = players.filter(p => p.active !== false && p.status !== 'Reserve');   // Reserve zählt nicht zum Kader
     const n = r => active.filter(p => r.includes(p.rolle)).length;
     $('[data-roster]').innerHTML = `<div class="hi-title">Roster</div>
       <div class="hi-big">${active.length} Raider</div>
