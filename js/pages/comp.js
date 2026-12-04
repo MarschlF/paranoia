@@ -263,7 +263,7 @@ export function render(root) {
         const at = whereIs(l, p.id), e = eff(p.id);
         return `<button class="comp-pick ${at ? 'in' : ''}" data-pid="${esc(p.id)}" draggable="true" data-drag="${esc(p.id)}" style="--cls:${clsColor(p.klasse)}">
           ${specImg(e, 22)}<span class="nm">${esc(p.name)}${e.offspec ? ` <small class="os-inline">${esc(e.spec)}</small>` : ''}</span>
-          <span class="st st-${esc(p.status)}">${esc(p.status === 'Rotation' ? 'Rot.' : p.status)}</span>
+          <span class="st st-${esc(p.status)}">${esc(p.status === 'Rotation' ? 'Rot.' : p.status === 'Reserve' ? 'Res.' : p.status)}</span>
           <span class="ck" title="${at === 'bench' ? 'Ersatzbank' : at ? `Gruppe ${at.slice(1)}` : 'Hinzufügen'}">${at === 'bench' ? 'E' : at ? at.slice(1) : '+'}</span>
         </button>`;
       }).join('');
