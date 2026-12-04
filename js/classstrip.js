@@ -6,8 +6,8 @@ import { CLASSES, clsColor, clsName, specIcon, esc } from './ui.js';
 
 const CLASS_ICON = { DK: 'deathknight', DH: 'demonhunter', Druid: 'druid', Evoker: 'evoker', Hunter: 'hunter', Mage: 'mage', Monk: 'monk',
   Paladin: 'paladin', Priest: 'priest', Rogue: 'rogue', Shaman: 'shaman', Warlock: 'warlock', Warrior: 'warrior' };
-/** Offizielles Klassen-Icon: liegt lokal in assets/classes (Evoker fehlt dort → Wowhead-CDN, sonst Spec-Icon) */
-const LOCAL = new Set(['deathknight', 'demonhunter', 'druid', 'hunter', 'mage', 'monk', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior']);
+/** Offizielles Klassen-Icon: liegt lokal in assets/classes (sonst Wowhead-CDN, notfalls Spec-Icon) */
+const LOCAL = new Set(['deathknight', 'demonhunter', 'druid', 'evoker', 'hunter', 'mage', 'monk', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior']);
 export const classIconUrl = k => {
   const n = CLASS_ICON[k] || String(k).toLowerCase();
   return LOCAL.has(n) ? `assets/classes/${n}.webp` : `https://wow.zamimg.com/images/wow/icons/large/classicon_${n}.jpg`;
