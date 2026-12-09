@@ -3,7 +3,8 @@
 //  Offis erstellen Umfragen und werten pro Spieler aus.
 // ─────────────────────────────────────────────────────────────
 import { store, auth } from '../store.js';
-import { esc, h, toast, openModal, confirmModal, clsColor, specImg, sortPlayers, matchPlayer } from '../ui.js';
+import { esc, h, toast, openModal, confirmModal, clsColor, CLASSES, specImg, sortPlayers, matchPlayer } from '../ui.js';
+import { classIconUrl } from '../classstrip.js';
 import { QTYPES, watchMyAnswer, saveAnswer, missingRequired, isEmpty, answerText, newId } from '../polls.js';
 import { RUF } from '../guidereads.js';
 
@@ -198,6 +199,18 @@ function renderPoll(root, pollId) {
           <div class="ev-who">${c.who.map(nameOf).join(', ')}</div>
         </div>`).join('');
       }
+      if (q.type === 'reroll') {   // pro Klasse: Anzahl + wer, mit Icon
+        const counts = Object.entries(CLASSES).map(([k, c]) => ({ k, c, who: vals.filter(x => [].concat(x.v).includes(k)).map(x => x.a) }))
+          .filter(x => x.who.length).sort((a, b) => b.who.length - a.who.length || a.c.name.localeCompare(b.c.name));
+        if (!counts.length) return '<span class="muted">Noch keine Antworten.</span>';
+        const max = Math.max(1, ...counts.map(c => c.who.length));
+        return counts.map(x => `<div class="ev-opt" style="--cls:${x.c.color}">
+          <span class="ev-o ev-cls"><img src="${classIconUrl(x.k)}" alt="">${esc(x.c.name)}</span>
+          <div class="ev-bar"><span style="width:${x.who.length / max * 100}%;background:${x.c.color}"></span></div>
+          <span class="ev-n">${x.who.length}</span>
+          <div class="ev-who">${x.who.map(nameOf).join(', ')}</div>
+        </div>`).join('');
+      }
       if (q.type === 'scale') {
         const nums = vals.map(x => Number(x.v));
         const avg = nums.length ? nums.reduce((s, n) => s + n, 0) / nums.length : 0;
@@ -261,6 +274,10 @@ function inputHtml(q, v) {
   const n = `q_${q.id}`;
   if (q.type === 'single') return `<div class="pq-opts">${q.options.map(o => `<label class="pq-opt"><input type="radio" name="${n}" value="${esc(o)}" ${v === o ? 'checked' : ''}> <span>${esc(o)}</span></label>`).join('')}</div>`;
   if (q.type === 'multi') return `<div class="pq-opts">${q.options.map(o => `<label class="pq-opt"><input type="checkbox" name="${n}" value="${esc(o)}" ${Array.isArray(v) && v.includes(o) ? 'checked' : ''}> <span>${esc(o)}</span></label>`).join('')}</div>`;
+  if (q.type === 'reroll') {   // Klassen mit Icon zum Anklicken (q.one = nur eine)
+    const sel = [].concat(v || []);
+    return `<div class="pq-classes">${Object.entries(CLASSES).map(([k, c]) => `<label class="pq-cls" style="--cls:${c.color}"><input type="${q.one ? 'radio' : 'checkbox'}" name="${n}" value="${k}" ${sel.includes(k) ? 'checked' : ''}><img src="${classIconUrl(k)}" alt=""><span>${esc(c.name)}</span></label>`).join('')}</div>${q.one ? '' : '<p class="hint" style="margin-top:6px">Mehrere Klassen möglich.</p>'}`;
+  }
   if (q.type === 'longtext') return `<textarea class="textarea" name="${n}" rows="4" maxlength="2000">${esc(v || '')}</textarea>`;
   if (q.type === 'scale') {
     const max = q.max || 5;
@@ -272,7 +289,7 @@ function readForm(form, qs) {
   const out = {};
   for (const q of qs) {
     const n = `q_${q.id}`;
-    if (q.type === 'multi') out[q.id] = [...form.querySelectorAll(`[name="${n}"]:checked`)].map(i => i.value);
+    if (q.type === 'multi' || q.type === 'reroll') out[q.id] = [...form.querySelectorAll(`[name="${n}"]:checked`)].map(i => i.value);
     else if (q.type === 'single' || q.type === 'scale') { const c = form.querySelector(`[name="${n}"]:checked`); out[q.id] = c ? (q.type === 'scale' ? Number(c.value) : c.value) : null; }
     else out[q.id] = (form.querySelector(`[name="${n}"]`)?.value || '').trim();
     if (isEmpty(out[q.id])) delete out[q.id];
@@ -302,6 +319,8 @@ export function editPoll(poll, answerCount = 0) {
       q.required = card.querySelector('[data-req]').checked;
       const opts = card.querySelector('[data-opts]');
       if (opts) q.options = opts.value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20);
+      const one = card.querySelector('[data-one]');
+      if (one) q.one = one.checked; else delete q.one;
       const max = card.querySelector('[data-max]');
       if (max) { q.max = Number(max.value); q.low = card.querySelector('[data-low]').value.trim(); q.high = card.querySelector('[data-high]').value.trim(); }
     });
@@ -316,6 +335,8 @@ export function editPoll(poll, answerCount = 0) {
       ${QTYPES[q.type]?.options ? `<div class="field" style="margin-top:8px"><label>Antwortmöglichkeiten – eine pro Zeile</label><textarea class="textarea" rows="${Math.max(3, (q.options || []).length + 1)}" data-opts>${esc((q.options || []).join('\n'))}</textarea></div>` : ''}
       ${q.type === 'scale' ? `<div class="pe-scale"><label>Von 1 bis <select class="select" data-max>${[5, 10].map(m => `<option ${Number(q.max || 5) === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
         <input class="input" data-low value="${esc(q.low || '')}" placeholder="Text bei 1 (optional)"><input class="input" data-high value="${esc(q.high || '')}" placeholder="Text beim Maximum (optional)"></div>` : ''}
+      ${q.type === 'reroll' ? `<div class="pe-reroll"><div class="pq-classes mini">${Object.entries(CLASSES).map(([k, c]) => `<img src="${classIconUrl(k)}" alt="${esc(c.name)}" title="${esc(c.name)}">`).join('')}</div>
+        <label class="check-row"><input type="checkbox" data-one ${q.one ? 'checked' : ''}> nur eine Klasse wählbar</label></div>` : ''}
       <div class="pe-foot">
         <label class="check-row"><input type="checkbox" data-req ${q.required ? 'checked' : ''}> Pflichtfrage</label>
         <span class="spacer"></span>

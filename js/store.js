@@ -57,6 +57,20 @@ function loadLocal() {
   if (local.settings?.main && local.settings.main.raidStart === undefined) { Object.assign(local.settings.main, { raidStart: SEED_SETTINGS.raidStart, raidEnd: SEED_SETTINGS.raidEnd }); saveLocal(); }
   if (!local.addons) { local.addons = demoAddons(); saveLocal(); }
   if (!local.demoMeetings) { local.comps = { ...(local.comps || {}), ...demoMeetings() }; local.demoMeetings = true; saveLocal(); }
+  if (!local.demoRerollQ) {   // Umfragen → Fragetyp „Reroll (Klassen)“ (nur Demo)
+    const at = h => new Date(Date.now() - h * 3600000).toISOString();
+    (local.polls ||= {})['demo-reroll'] = { title: 'Reroll für Season 3', desc: 'Uns fehlen noch ein paar Buffs – wer könnte sich vorstellen umzusteigen?', open: true, created: at(5), by: 'Marschl',
+      questions: [
+        { id: 'r1', type: 'reroll', label: 'Auf welche Klasse(n) würdest du rerollen?', required: true },
+        { id: 'r2', type: 'text', label: 'Hast du schon einen Twink davon? Welches Itemlevel?', required: false },
+      ] };
+    local.pollAnswers ||= {};
+    [['Birki', ['Evoker', 'Warrior']], ['Joul', ['Evoker']], ['Hearis', ['Monk', 'Evoker']], ['Lata', ['Shaman']]].forEach(([n, cls], i) => {
+      const uid = 'demo-' + n.toLowerCase();
+      local.pollAnswers[`demo-reroll__${uid}`] = { pollId: 'demo-reroll', uid, name: n, at: at(1 + i), answers: { r1: cls, ...(i === 1 ? { r2: 'Evoker 642, Aug gespielt' } : {}) } };
+    });
+    local.demoRerollQ = true; saveLocal();
+  }
   if (!local.demoMeetingPlan) { local.comps = { ...(local.comps || {}), ...demoMeetingPlan() }; local.demoMeetingPlan = true; saveLocal(); }
   if (!local.presence) { local.presence = demoPresence(); saveLocal(); }
   if (!local.applications) { local.applications = demoApplications(); local.settings.main.recruit ||= { open: true, classes: ['Evoker', 'Priest', 'Shaman'], text: 'Vor allem Heiler und einen Augmentation-Evoker mit Mythic-Erfahrung.' }; saveLocal(); }

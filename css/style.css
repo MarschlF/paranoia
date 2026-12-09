@@ -2233,3 +2233,18 @@ button.hi-ci { padding: 0; border: 0; cursor: pointer; }
 .mt-ag-add { display: flex; gap: 8px; margin-top: 10px; }
 .mt-ag-add .input { flex: 1; }
 .mt-foot-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Umfragen: Fragetyp „Reroll (Klassen)“ – Klassen mit Icon als Antwort */
+.pq-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.pq-cls { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); cursor: pointer; font-size: 14px; color: var(--text-2); transition: border-color .15s, background .15s; }
+.pq-cls:hover { border-color: color-mix(in srgb, var(--cls) 60%, transparent); color: var(--text); }
+.pq-cls input { position: absolute; opacity: 0; pointer-events: none; }
+.pq-cls img { width: 26px; height: 26px; border-radius: 7px; flex: none; }
+.pq-cls span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pq-cls:has(input:checked) { border-color: var(--cls); color: var(--cls); font-weight: 700; background: color-mix(in srgb, var(--cls) 14%, var(--surface-2)); box-shadow: 0 0 14px color-mix(in srgb, var(--cls) 28%, transparent); }
+.pq-cls:has(input:focus-visible) { outline: 2px solid var(--cls); outline-offset: 2px; }
+.pe-reroll { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+.pq-classes.mini { display: flex; gap: 3px; flex-wrap: wrap; }
+.pq-classes.mini img { width: 22px; height: 22px; border-radius: 5px; }
+.ev-cls { display: inline-flex; align-items: center; gap: 7px; color: var(--cls); font-weight: 600; }
+.ev-cls img { width: 20px; height: 20px; border-radius: 5px; }
