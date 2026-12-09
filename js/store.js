@@ -57,6 +57,14 @@ function loadLocal() {
   if (local.settings?.main && local.settings.main.raidStart === undefined) { Object.assign(local.settings.main, { raidStart: SEED_SETTINGS.raidStart, raidEnd: SEED_SETTINGS.raidEnd }); saveLocal(); }
   if (!local.addons) { local.addons = demoAddons(); saveLocal(); }
   if (!local.demoMeetings) { local.comps = { ...(local.comps || {}), ...demoMeetings() }; local.demoMeetings = true; saveLocal(); }
+  if (!local.demoReroll) {   // Umfragen → Kategorie Reroll (nur Demo)
+    (local.polls ||= {})['reroll-evoker'] = { title: 'Reroll: Evoker – wer wäre dabei?', desc: 'Für Season 3 fehlt uns ein Augmentation-Evoker. Wer könnte sich vorstellen umzusteigen?', cat: 'reroll', klasse: 'Evoker', open: true, draft: false,
+      created: new Date().toISOString(), by: 'Marschl', questions: [
+        { id: 'r1', type: 'single', label: 'Würdest du auf Evoker rerollen?', options: ['Ja, sofort', 'Vielleicht', 'Nein'], required: true },
+        { id: 'r2', type: 'text', label: 'Hast du schon einen Evoker-Twink? Wenn ja, welches Itemlevel?', required: false },
+      ] };
+    local.demoReroll = true; saveLocal();
+  }
   if (!local.demoMeetingPlan) { local.comps = { ...(local.comps || {}), ...demoMeetingPlan() }; local.demoMeetingPlan = true; saveLocal(); }
   if (!local.presence) { local.presence = demoPresence(); saveLocal(); }
   if (!local.applications) { local.applications = demoApplications(); local.settings.main.recruit ||= { open: true, classes: ['Evoker', 'Priest', 'Shaman'], text: 'Vor allem Heiler und einen Augmentation-Evoker mit Mythic-Erfahrung.' }; saveLocal(); }

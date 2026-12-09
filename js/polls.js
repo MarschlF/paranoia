@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────
 //  Umfragen – Datenmodell & Helfer
-//  polls/<id>        { title, desc, questions:[{ id, type, label, options[], required, max }], open, created, by }
+//  polls/<id>        { title, desc, questions:[{ id, type, label, options[], required, max }], cat ('' | 'reroll'), klasse, open, created, by }
 //  pollAnswers/<pollId>__<uid> { pollId, uid, name, answers:{ qid: value }, at }
 //  · Umfrage lesen: alle Raider · anlegen/ändern: Offis
 //  · Antworten: jeder nur seine eigene · Offis alle

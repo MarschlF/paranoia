@@ -3,7 +3,8 @@
 //  Offis erstellen Umfragen und werten pro Spieler aus.
 // ─────────────────────────────────────────────────────────────
 import { store, auth } from '../store.js';
-import { esc, h, toast, openModal, confirmModal, clsColor, specImg, sortPlayers, matchPlayer } from '../ui.js';
+import { esc, h, toast, openModal, confirmModal, clsColor, clsName, CLASSES, specImg, sortPlayers, matchPlayer } from '../ui.js';
+import { classIconUrl } from '../classstrip.js';
 import { QTYPES, watchMyAnswer, saveAnswer, missingRequired, isEmpty, answerText, newId } from '../polls.js';
 import { RUF } from '../guidereads.js';
 
@@ -11,7 +12,13 @@ import { RUF } from '../guidereads.js';
 // Beim Veröffentlichen wandern sie nach polls/<id>.
 const DRAFT = 'polldraft__';
 const isDraftId = id => String(id).startsWith(DRAFT);
-const pollFields = p => ({ title: p.title || '', desc: p.desc || '', questions: p.questions || [], by: p.by || '', created: p.created || new Date().toISOString() });
+const pollFields = p => ({ title: p.title || '', desc: p.desc || '', questions: p.questions || [], cat: p.cat || '', klasse: p.klasse || '', by: p.by || '', created: p.created || new Date().toISOString() });
+
+// Kategorie einer Umfrage: Allgemein oder Reroll (mit Klasse → Klassen-Icon auf der Karte)
+const POLL_CATS = { '': 'Allgemein', reroll: 'Reroll' };
+const isReroll = p => p.cat === 'reroll';
+const catBadge = p => isReroll(p)
+  ? `<span class="poll-cat" style="--cls:${clsColor(p.klasse)}">${p.klasse ? `<img src="${classIconUrl(p.klasse)}" alt="">` : '🔄'}Reroll${p.klasse ? ` · ${esc(clsName(p.klasse))}` : ''}</span>` : '';
 
 const fmtAt = iso => iso ? new Date(iso).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
@@ -52,9 +59,11 @@ function renderList(root) {
       const my = mine[p.id];
       const n = answers.filter(a => a.pollId === p.id).length;
       const status = p.draft ? '<span class="muted">Nur für Offis sichtbar · noch nicht veröffentlicht</span>' : my ? `<span class="ready">✓ Beantwortet</span>` : p.open ? `<span class="unread-txt">Noch nicht ausgefüllt</span>` : '<span class="muted">Geschlossen</span>';
-      return `<a class="card poll-card ${p.open && !my ? 'unread' : ''} ${p.open || p.draft ? '' : 'closed'} ${p.draft ? 'draft' : ''}" href="#/umfragen/${encodeURIComponent(p.id)}">
+      return `<a class="card poll-card ${p.open && !my ? 'unread' : ''} ${p.open || p.draft ? '' : 'closed'} ${p.draft ? 'draft' : ''} ${isReroll(p) && p.klasse ? 'cat-reroll' : ''}" ${isReroll(p) && p.klasse ? `style="--cls:${clsColor(p.klasse)}"` : ''} href="#/umfragen/${encodeURIComponent(p.id)}">
+        ${isReroll(p) && p.klasse ? `<img class="poll-bg" src="${classIconUrl(p.klasse)}" alt="">` : ''}
         ${p.open && !my ? `<div class="gc-ruf">${RUF}</div>` : ''}
         <div class="poll-top">${p.draft ? '<span class="draft-badge">Entwurf</span>' : p.open ? '<span class="raid-badge">Offen</span>' : '<span class="raid-season">Geschlossen</span>'}<span class="muted">${(p.questions || []).length} Fragen</span></div>
+        ${catBadge(p)}
         <div class="nm">${esc(p.title)}</div>
         ${p.desc ? `<div class="poll-desc">${esc(p.desc)}</div>` : ''}
         <div class="meta">${status}</div>
@@ -123,7 +132,7 @@ function renderPoll(root, pollId) {
     if (!poll || (poll.draft && !officer)) { body.innerHTML = '<div class="empty">Umfrage nicht gefunden.</div>'; return; }
     $('[data-title]').textContent = poll.title;
     $('[data-desc]').textContent = poll.desc || '';
-    $('[data-eyebrow]').innerHTML = `Umfrage · ${poll.draft ? '<span style="color:var(--gold)">Entwurf – nur Offis sehen das</span>' : poll.open ? '<span style="color:var(--venom)">offen</span>' : 'geschlossen'}`;
+    $('[data-eyebrow]').innerHTML = `${catBadge(poll) ? catBadge(poll) + ' ' : ''}Umfrage · ${poll.draft ? '<span style="color:var(--gold)">Entwurf – nur Offis sehen das</span>' : poll.open ? '<span style="color:var(--venom)">offen</span>' : 'geschlossen'}`;
     const tg = $('[data-toggle]');
     if (tg) { tg.textContent = poll.draft ? '🚀 Jetzt veröffentlichen' : poll.open ? 'Schließen' : 'Wieder öffnen'; tg.className = `btn btn-sm ${poll.draft ? 'btn-primary' : 'btn-ghost'}`; }
     if (poll.draft && view === 'eval') view = 'fill';
@@ -284,13 +293,29 @@ function readForm(form, qs) {
 export function editPoll(poll, answerCount = 0) {
   const p = poll ? structuredClone(poll) : { title: '', desc: '', open: true, questions: [{ id: newId(), type: 'single', label: '', options: ['Ja', 'Nein'], required: true }] };
   const body = h(`<div class="poll-edit">
-    <div class="field"><label>Titel</label><input class="input" data-title value="${esc(p.title)}" placeholder="z. B. Raidtage Season 3"></div>
+    <div class="field"><label>Kategorie</label><div class="seg" data-cat>${Object.entries(POLL_CATS).map(([k, v]) => `<button type="button" data-v="${k}">${v}</button>`).join('')}</div></div>
+    <div class="field pe-reroll" data-rr style="margin-top:10px"><label>Klasse für den Reroll</label>
+      <div class="apply-classes">${Object.entries(CLASSES).map(([k, c]) => `<button type="button" class="apply-cls" data-k="${k}" style="--cls:${c.color}" title="${esc(c.name)}"><img src="${classIconUrl(k)}" alt=""><span>${esc(c.name)}</span></button>`).join('')}</div></div>
+    <div class="field" style="margin-top:10px"><label>Titel</label><input class="input" data-title value="${esc(p.title)}" placeholder="z. B. Raidtage Season 3"></div>
     <div class="field" style="margin-top:10px"><label>Beschreibung (optional)</label><textarea class="textarea" rows="2" data-desc>${esc(p.desc || '')}</textarea></div>
     ${answerCount ? `<p class="hint" style="margin-top:10px;color:var(--gold)">Es gibt schon ${answerCount} Antworten. Fragen umbenennen ist kein Problem – Antwortmöglichkeiten ändern kann alte Antworten unpassend machen.</p>` : ''}
     <div class="pe-list" data-list></div>
     <button class="btn btn-ghost btn-sm" data-addq style="margin-top:10px">+ Frage hinzufügen</button>
   </div>`);
   const list = body.querySelector('[data-list]');
+  // Kategorie + Klasse (Reroll)
+  const drawCat = () => {
+    body.querySelectorAll('[data-cat] button').forEach(b => b.classList.toggle('on', b.dataset.v === (p.cat || '')));
+    body.querySelector('[data-rr]').hidden = !isReroll(p);
+    body.querySelectorAll('[data-rr] [data-k]').forEach(b => b.classList.toggle('sel', b.dataset.k === p.klasse));
+  };
+  body.querySelectorAll('[data-cat] button').forEach(b => b.onclick = () => { p.cat = b.dataset.v; if (!isReroll(p)) p.klasse = ''; drawCat(); });
+  body.querySelectorAll('[data-rr] [data-k]').forEach(b => b.onclick = () => {
+    p.klasse = b.dataset.k; drawCat();
+    const t = body.querySelector('[data-title]');
+    if (!t.value.trim() || /^Reroll: /.test(t.value)) t.value = `Reroll: ${clsName(p.klasse)} – wer wäre dabei?`;   // Titelvorschlag
+  });
+  drawCat();
 
   function sync() {
     p.title = body.querySelector('[data-title]').value;
@@ -352,7 +377,8 @@ export function editPoll(poll, answerCount = 0) {
       const qs = p.questions.filter(q => q.label.trim());
       if (!qs.length) { toast('Mindestens eine Frage', 'err'); return true; }
       if (qs.some(q => QTYPES[q.type]?.options && (q.options || []).length < 2)) { toast('Auswahlfragen brauchen mind. 2 Antworten', 'err'); return true; }
-      const data = { title: p.title.trim(), desc: p.desc.trim(), questions: qs.map(q => ({ ...q, label: q.label.trim() })) };
+      if (isReroll(p) && !p.klasse) { toast('Bitte eine Klasse für den Reroll wählen', 'err'); return true; }
+      const data = { title: p.title.trim(), desc: p.desc.trim(), questions: qs.map(q => ({ ...q, label: q.label.trim() })), cat: p.cat || '', klasse: isReroll(p) ? p.klasse : '' };
       const publish = !asDraft && (!poll || poll.draft);
       if (asDraft) {
         // Entwurf → Offi-Collection comps
