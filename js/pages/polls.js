@@ -325,7 +325,9 @@ export function editPoll(poll, answerCount = 0) {
       if (opts) q.options = opts.value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20);
       const one = card.querySelector('[data-one]');
       if (one) q.one = one.checked; else delete q.one;
-      if (q.type === 'reroll') { q.need = [...card.querySelectorAll('[data-need].on')].map(b => b.dataset.need); q.needNote = card.querySelector('[data-neednote]').value.trim(); }
+      // Reroll: Felder gibt es erst, wenn die Frage schon als Reroll angezeigt wird (beim Umstellen des Typs noch nicht)
+      const noteIn = card.querySelector('[data-neednote]');
+      if (q.type === 'reroll') { if (noteIn) { q.need = [...card.querySelectorAll('[data-need].on')].map(b => b.dataset.need); q.needNote = noteIn.value.trim(); } }
       else { delete q.need; delete q.needNote; }
       const max = card.querySelector('[data-max]');
       if (max) { q.max = Number(max.value); q.low = card.querySelector('[data-low]').value.trim(); q.high = card.querySelector('[data-high]').value.trim(); }
