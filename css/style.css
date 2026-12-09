@@ -2233,13 +2233,3 @@ button.hi-ci { padding: 0; border: 0; cursor: pointer; }
 .mt-ag-add { display: flex; gap: 8px; margin-top: 10px; }
 .mt-ag-add .input { flex: 1; }
 .mt-foot-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-
-/* Umfragen: Kategorie „Reroll“ mit Klassen-Icon */
-.poll-cat { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 999px; font-size: 12px; font-weight: 700;
-  color: var(--cls); background: color-mix(in srgb, var(--cls) 14%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--cls) 40%, transparent); }
-.poll-cat img { width: 20px; height: 20px; border-radius: 50%; }
-.poll-card.cat-reroll { border-left: 3px solid var(--cls); overflow: hidden; }
-.poll-card .poll-bg { position: absolute; right: -18px; bottom: -18px; width: 120px; height: 120px; border-radius: 50%; opacity: .13; pointer-events: none; z-index: 0; }
-.poll-card.cat-reroll > *:not(.gc-ruf):not(.poll-bg) { position: relative; z-index: 1; }
-.eyebrow .poll-cat { vertical-align: 1px; text-transform: none; letter-spacing: 0; margin-right: 4px; }
-.pe-reroll .apply-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
