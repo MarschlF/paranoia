@@ -61,7 +61,7 @@ function loadLocal() {
     const at = h => new Date(Date.now() - h * 3600000).toISOString();
     (local.polls ||= {})['demo-reroll'] = { title: 'Reroll für Season 3', desc: 'Uns fehlen noch ein paar Buffs – wer könnte sich vorstellen umzusteigen?', open: true, created: at(5), by: 'Marschl',
       questions: [
-        { id: 'r1', type: 'reroll', label: 'Auf welche Klasse(n) würdest du rerollen?', required: true },
+        { id: 'r1', type: 'reroll', label: 'Auf welche Klasse(n) würdest du rerollen?', required: true, need: ['Evoker', 'Monk'], needNote: 'Augmentation für Ebon Might und Mystic Touch fehlen uns.' },
         { id: 'r2', type: 'text', label: 'Hast du schon einen Twink davon? Welches Itemlevel?', required: false },
       ] };
     local.pollAnswers ||= {};
