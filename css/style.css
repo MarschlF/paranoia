@@ -2259,5 +2259,9 @@ button.hi-ci { padding: 0; border: 0; cursor: pointer; }
 .pq-need b { color: var(--gold); }
 .pq-cls { position: relative; }
 .pq-cls.need { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
-.pq-cls em, .ev-need { margin-left: auto; font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: var(--gold); background: var(--gold-dim); padding: 2px 6px; border-radius: 4px; flex: none; }
+.ev-need { font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: var(--gold); background: var(--gold-dim); padding: 2px 6px; border-radius: 4px; flex: none; }
+/* „Gesucht“ als kleines Etikett oben auf dem Rand – der Klassenname behält die volle Breite */
+.pq-cls em { position: absolute; top: -8px; right: 8px; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; line-height: 1;
+  color: #241a00; background: var(--gold); padding: 3px 6px; border-radius: 4px; box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
+.pq-classes:has(.pq-cls.need) { row-gap: 12px; padding-top: 6px; }   /* Platz für das Etikett, alle Reihen bleiben gleich hoch */
 .ev-need { margin-left: 8px; }
