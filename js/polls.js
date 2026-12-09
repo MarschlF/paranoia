@@ -1,12 +1,12 @@
 // ─────────────────────────────────────────────────────────────
 //  Umfragen – Datenmodell & Helfer
-//  polls/<id>        { title, desc, questions:[{ id, type, label, options[], required, max }], open, created, by }
+//  polls/<id>        { title, desc, questions:[{ id, type, label, options[], required, max }], open, ends ('YYYY-MM-DD', optional), created, by }
 //  pollAnswers/<pollId>__<uid> { pollId, uid, name, answers:{ qid: value }, at }
 //  · Umfrage lesen: alle Raider · anlegen/ändern: Offis
 //  · Antworten: jeder nur seine eigene · Offis alle
 // ─────────────────────────────────────────────────────────────
 import { store, auth } from './store.js';
-import { CLASSES } from './ui.js';
+import { CLASSES, todayIso, parseIso, fmtShort, WD } from './ui.js';
 
 export const QTYPES = {
   single:   { label: 'Einfachauswahl',   icon: '◉', options: true },
@@ -16,6 +16,19 @@ export const QTYPES = {
   scale:    { label: 'Skala',            icon: '1–5' },
   reroll:   { label: 'Reroll (Klassen)', icon: '⚔' },   // Antwort: Klassen mit Icon; q.one = nur eine Klasse
 };
+
+/** Offen = nicht geschlossen und Enddatum (inkl. diesem Tag) noch nicht vorbei */
+export const isOpen = p => !!p?.open && !p.draft && !(p.ends && p.ends < todayIso());
+export const isExpired = p => !!(p?.ends && p.ends < todayIso());
+/** „endet heute“, „noch 3 Tage“, „beendet am 12.12“ – leer ohne Enddatum */
+export function endsText(p) {
+  if (!p?.ends) return '';
+  const t = todayIso();
+  if (p.ends < t) return `beendet am ${fmtShort(p.ends)}`;
+  const days = Math.round((parseIso(p.ends) - parseIso(t)) / 864e5);
+  return days === 0 ? 'endet heute' : days === 1 ? 'endet morgen' : `noch ${days} Tage`;
+}
+export const endsLong = p => p?.ends ? `${WD[parseIso(p.ends).getDay()]}, ${fmtShort(p.ends)}` : '';
 
 export const answerId = (pollId, uid = auth.user?.uid) => `${pollId}__${uid}`;
 

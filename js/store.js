@@ -216,7 +216,7 @@ function demoPolls() {
     pollAnswers[`demo-poll__${uid}`] = { pollId: 'demo-poll', uid, name: n, at: at(2 + i * 7), answers: { q1: d, q2: t, q3: sc, ...(txt ? { q4: txt } : {}) } };
   });
   return {
-    polls: { 'demo-poll': { title: 'Raidtage Season 3', desc: 'Wir planen die nächste Season – bitte bis Sonntag ausfüllen.', open: true, created: at(30), by: 'Marschl', questions: q } },
+    polls: { 'demo-poll': { title: 'Raidtage Season 3', desc: 'Wir planen die nächste Season – bitte bis Sonntag ausfüllen.', open: true, created: at(30), by: 'Marschl', ends: (() => { const d = new Date(Date.now() + 3 * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })(), questions: q } },
     pollAnswers,
   };
 }

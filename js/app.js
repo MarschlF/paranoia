@@ -5,7 +5,7 @@ import { store, auth } from './store.js';
 import { esc, h, clsColor } from './ui.js';
 import { DEMO_MODE } from './config.js';
 import { RUF, hasGuide, isRead, watchMine } from './guidereads.js';
-import { watchMyAnswer } from './polls.js';
+import { watchMyAnswer, isOpen } from './polls.js';
 import { startPresence, isOnline, presencePlayer, ago } from './presence.js';
 import { watchStatus } from './status.js';
 import { KHADGAR_IMG, quote, tip, wallQuote } from './khadgar.js';
@@ -280,13 +280,13 @@ function watchGuideBadge(u) {
   function upd() {
     const guides = raidBosses(st.bosses, st.settings.currentRaid || '', st.settings)
       .filter(b => hasGuide(st.guides[b.id]) && !isRead(st.mine, b.id, st.guides[b.id]));
-    const polls = st.polls.filter(p => p.open && st.my[p.id] === null);
+    const polls = st.polls.filter(p => isOpen(p) && st.my[p.id] === null);
     setBadge('guides', guides.length); setBadge('umfragen', polls.length);
 
     const route = location.hash;
     const hide = hidden();
     const items = [
-      ...polls.map(p => ({ key: `poll:${p.id}`, type: 'poll', icon: '🗳️', kind: 'Neue Umfrage', title: p.title, href: `#/umfragen/${encodeURIComponent(p.id)}`, cta: 'Ausfüllen' })),
+      ...polls.map(p => ({ key: p.ends === todayIso() ? `poll:${p.id}:letzter-tag` : `poll:${p.id}`, type: 'poll', icon: '🗳️', kind: p.ends === todayIso() ? 'Umfrage endet heute' : 'Neue Umfrage', title: p.title, href: `#/umfragen/${encodeURIComponent(p.id)}`, cta: 'Ausfüllen' })),
       ...guides.map(b => {
         const g = st.guides[b.id], changed = st.mine?.reads?.[b.id];
         return { key: `guide:${b.id}:${g.version || 1}`, type: changed ? 'guideChanged' : 'guide', vars: { boss: b.name }, icon: '📖', kind: changed ? 'Guide geändert' : 'Neuer Guide', title: b.name, href: `#/guides/${encodeURIComponent(b.id)}`, cta: changed ? 'Neu bestätigen' : 'Lesen' };
@@ -347,7 +347,7 @@ function watchGuideBadge(u) {
     watchMine(d => { st.mine = d; upd(); }),
     store.watchCol('polls', ps => {
       st.polls = ps;
-      ps.filter(p => p.open && !pollSubs.has(p.id)).forEach(p => pollSubs.set(p.id, watchMyAnswer(p.id, a => { st.my[p.id] = a; upd(); })));
+      ps.filter(p => isOpen(p) && !pollSubs.has(p.id)).forEach(p => pollSubs.set(p.id, watchMyAnswer(p.id, a => { st.my[p.id] = a; upd(); })));
       upd();
     }, () => {}),
   ];

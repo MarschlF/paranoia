@@ -3,16 +3,18 @@
 //  Offis erstellen Umfragen und werten pro Spieler aus.
 // ─────────────────────────────────────────────────────────────
 import { store, auth } from '../store.js';
-import { esc, h, toast, openModal, confirmModal, clsColor, CLASSES, specImg, sortPlayers, matchPlayer } from '../ui.js';
+import { esc, h, toast, openModal, confirmModal, clsColor, CLASSES, specImg, sortPlayers, matchPlayer, todayIso } from '../ui.js';
 import { classIconUrl } from '../classstrip.js';
-import { QTYPES, watchMyAnswer, saveAnswer, missingRequired, isEmpty, answerText, newId } from '../polls.js';
+import { QTYPES, watchMyAnswer, saveAnswer, missingRequired, isEmpty, answerText, newId, isOpen, isExpired, endsText, endsLong } from '../polls.js';
 import { RUF } from '../guidereads.js';
 
 // Entwürfe liegen in der Offi-Collection comps (comps/polldraft__<id>) – Raider können sie dort nicht lesen.
 // Beim Veröffentlichen wandern sie nach polls/<id>.
 const DRAFT = 'polldraft__';
 const isDraftId = id => String(id).startsWith(DRAFT);
-const pollFields = p => ({ title: p.title || '', desc: p.desc || '', questions: p.questions || [], by: p.by || '', created: p.created || new Date().toISOString() });
+const pollFields = p => ({ title: p.title || '', desc: p.desc || '', questions: p.questions || [], ends: p.ends || '', by: p.by || '', created: p.created || new Date().toISOString() });
+/** kleines Etikett „⏳ noch 3 Tage“ (gold am letzten Tag) */
+const endsPill = p => p.ends && !p.draft ? `<span class="poll-ends ${isExpired(p) ? 'over' : endsText(p) === 'endet heute' ? 'soon' : ''}">⏳ ${endsText(p)}</span>` : '';
 
 const fmtAt = iso => iso ? new Date(iso).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
@@ -46,16 +48,16 @@ function renderList(root) {
   function draw() {
     const grid = el.querySelector('[data-grid]');
     // Entwürfe sehen nur Offis (oben einsortiert)
-    const list = polls.filter(p => officer || !p.draft).sort((a, b) => (!!b.draft - !!a.draft) || (b.open - a.open) || String(b.created).localeCompare(String(a.created)));
+    const list = polls.filter(p => officer || !p.draft).sort((a, b) => (!!b.draft - !!a.draft) || (isOpen(b) - isOpen(a)) || String(b.created).localeCompare(String(a.created)));
     if (!list.length) { grid.innerHTML = `<div class="empty"><div class="big">🗳️</div>Noch keine Umfragen.${officer ? ' Über „+ Neue Umfrage" anlegen.' : ''}</div>`; return; }
     const total = players.filter(p => p.active !== false).length;
     grid.innerHTML = list.map(p => {
       const my = mine[p.id];
       const n = answers.filter(a => a.pollId === p.id).length;
-      const status = p.draft ? '<span class="muted">Nur für Offis sichtbar · noch nicht veröffentlicht</span>' : my ? `<span class="ready">✓ Beantwortet</span>` : p.open ? `<span class="unread-txt">Noch nicht ausgefüllt</span>` : '<span class="muted">Geschlossen</span>';
-      return `<a class="card poll-card ${p.open && !my ? 'unread' : ''} ${p.open || p.draft ? '' : 'closed'} ${p.draft ? 'draft' : ''}" href="#/umfragen/${encodeURIComponent(p.id)}">
-        ${p.open && !my ? `<div class="gc-ruf">${RUF}</div>` : ''}
-        <div class="poll-top">${p.draft ? '<span class="draft-badge">Entwurf</span>' : p.open ? '<span class="raid-badge">Offen</span>' : '<span class="raid-season">Geschlossen</span>'}<span class="muted">${(p.questions || []).length} Fragen</span></div>
+      const status = p.draft ? '<span class="muted">Nur für Offis sichtbar · noch nicht veröffentlicht</span>' : my ? `<span class="ready">✓ Beantwortet</span>` : isOpen(p) ? `<span class="unread-txt">Noch nicht ausgefüllt</span>` : '<span class="muted">Geschlossen</span>';
+      return `<a class="card poll-card ${isOpen(p) && !my ? 'unread' : ''} ${isOpen(p) || p.draft ? '' : 'closed'} ${p.draft ? 'draft' : ''}" href="#/umfragen/${encodeURIComponent(p.id)}">
+        ${isOpen(p) && !my ? `<div class="gc-ruf">${RUF}</div>` : ''}
+        <div class="poll-top">${p.draft ? '<span class="draft-badge">Entwurf</span>' : isOpen(p) ? '<span class="raid-badge">Offen</span>' : '<span class="raid-season">Geschlossen</span>'}<span class="muted">${(p.questions || []).length} Fragen</span>${endsPill(p)}</div>
         <div class="nm">${esc(p.title)}</div>
         ${p.desc ? `<div class="poll-desc">${esc(p.desc)}</div>` : ''}
         <div class="meta">${status}</div>
@@ -69,6 +71,8 @@ function renderList(root) {
     store.watchCol('polls', ps => {
       pubs = ps;
       // Alte Entwürfe (früher in polls gespeichert) einmalig in die Offi-Collection verschieben
+      // Abgelaufene Umfragen automatisch schließen (macht der erste Offi, der die Seite öffnet)
+      if (officer) ps.filter(p => p.open && !p.draft && isExpired(p)).forEach(p => store.set('polls', p.id, { open: false }).catch(() => {}));
       if (officer && !migrated) { migrated = true; ps.filter(p => p.draft).forEach(p => store.set('comps', DRAFT + p.id, { ...pollFields(p), draft: true, open: false }).then(() => store.remove('polls', p.id)).catch(() => {})); }
       merge();
     }),
@@ -109,7 +113,9 @@ function renderPoll(root, pollId) {
   $('[data-edit]')?.addEventListener('click', () => editPoll(poll, answers.filter(a => a.pollId === pollId).length));
   $('[data-toggle]')?.addEventListener('click', async () => {
     if (poll.draft) return publishPoll(poll);
-    await store.set('polls', pollId, { open: !poll.open }); toast(poll.open ? 'Umfrage geschlossen' : 'Umfrage geöffnet');
+    const open = isOpen(poll);
+    // Wieder öffnen nach Ablauf: Enddatum entfernen, sonst wäre sie sofort wieder zu
+    await store.set('polls', pollId, { open: !open, ...(!open && isExpired(poll) ? { ends: '' } : {}) }); toast(open ? 'Umfrage geschlossen' : 'Umfrage geöffnet');
   });
   $('[data-del]')?.addEventListener('click', async () => {
     if (!await confirmModal('Umfrage löschen?', 'Die Umfrage und alle Antworten werden gelöscht.')) return;
@@ -118,15 +124,28 @@ function renderPoll(root, pollId) {
     await store.remove('polls', pollId); toast('Gelöscht'); location.hash = '#/umfragen';
   });
 
+  // Infobox rechts neben dem Formular (am Handy darunter)
+  const sideBox = () => {
+    const qs = poll.questions || [];
+    const req = qs.filter(q => q.required).length;
+    const n = new Set(answers.filter(a => a.pollId === pollId).map(a => a.uid)).size, total = players.filter(p => p.active !== false).length;
+    return `<aside class="card card-pad poll-side">
+      ${poll.ends ? `<div class="ps-ends ${endsText(poll) === 'endet heute' ? 'soon' : ''}"><span>⏳</span><div><b>${esc(endsText(poll))}</b><small>bis ${esc(endsLong(poll))}</small></div></div>` : '<div class="ps-row muted">Kein Enddatum</div>'}
+      <div class="ps-row"><span>Fragen</span><b>${qs.length}${req ? ` <small>· ${req} Pflicht</small>` : ''}</b></div>
+      ${officer && !poll.draft ? `<div class="ps-row"><span>Beantwortet</span><b>${n} / ${total}</b></div><div class="progress-track"><div class="progress-fill" style="width:${total ? n / total * 100 : 0}%"></div></div>` : ''}
+      <p class="ps-note">🔒 Deine Antworten sehen nur du und die Gildenleitung.</p>
+    </aside>`;
+  };
+
   function draw() {
     const body = $('[data-body]');
     if (poll === undefined) return;
     if (!poll || (poll.draft && !officer)) { body.innerHTML = '<div class="empty">Umfrage nicht gefunden.</div>'; return; }
     $('[data-title]').textContent = poll.title;
     $('[data-desc]').textContent = poll.desc || '';
-    $('[data-eyebrow]').innerHTML = `Umfrage · ${poll.draft ? '<span style="color:var(--gold)">Entwurf – nur Offis sehen das</span>' : poll.open ? '<span style="color:var(--venom)">offen</span>' : 'geschlossen'}`;
+    $('[data-eyebrow]').innerHTML = `Umfrage · ${poll.draft ? '<span style="color:var(--gold)">Entwurf – nur Offis sehen das</span>' : isOpen(poll) ? `<span style="color:var(--venom)">offen</span>${poll.ends ? ` · ${endsText(poll)}` : ''}` : 'geschlossen'}`;
     const tg = $('[data-toggle]');
-    if (tg) { tg.textContent = poll.draft ? '🚀 Jetzt veröffentlichen' : poll.open ? 'Schließen' : 'Wieder öffnen'; tg.className = `btn btn-sm ${poll.draft ? 'btn-primary' : 'btn-ghost'}`; }
+    if (tg) { tg.textContent = poll.draft ? '🚀 Jetzt veröffentlichen' : isOpen(poll) ? 'Schließen' : 'Wieder öffnen'; tg.className = `btn btn-sm ${poll.draft ? 'btn-primary' : 'btn-ghost'}`; }
     if (poll.draft && view === 'eval') view = 'fill';
     el.querySelectorAll('[data-view]').forEach(b => {
       b.classList.toggle('active', b.dataset.view === view);
@@ -139,17 +158,17 @@ function renderPoll(root, pollId) {
   function drawFill(body) {
     const qs = poll.questions || [];
     if (my && !editing) {
-      body.innerHTML = `<div class="card card-pad poll-form">
+      body.innerHTML = `<div class="poll-fill"><div class="card card-pad poll-form">
         <div class="gr-done" style="margin-bottom:14px">✓ Deine Antworten · ${esc(fmtAt(my.at))}</div>
         ${qs.map(q => `<div class="pq"><div class="pq-label">${esc(q.label)}</div><div class="pq-answer">${esc(answerText(q, my.answers?.[q.id])).replace(/\n/g, '<br>')}</div></div>`).join('')}
-        ${poll.open ? '<button class="btn btn-ghost" data-change style="margin-top:8px">Antworten ändern</button>' : '<p class="hint">Die Umfrage ist geschlossen.</p>'}
+        ${isOpen(poll) ? '<button class="btn btn-ghost" data-change style="margin-top:8px">Antworten ändern</button>' : '<p class="hint">Die Umfrage ist geschlossen.</p>'}
         <p class="hint" style="margin-top:12px">Nur du und die Gildenleitung sehen deine Antworten.</p>
-      </div>`;
+      </div>${sideBox()}</div>`;
       body.querySelector('[data-change]')?.addEventListener('click', () => { editing = true; draft = structuredClone(my.answers || {}); draw(); });
       return;
     }
-    if (!poll.open && !poll.draft) { body.innerHTML = '<div class="empty"><div class="big">🔒</div>Diese Umfrage ist geschlossen.</div>'; return; }
-    body.innerHTML = `${poll.draft ? '<div class="draft-note">👁️ <b>Vorschau</b> – so sehen die Raider die Umfrage. Absenden geht erst nach dem Veröffentlichen.</div>' : ''}<form class="card card-pad poll-form" data-form novalidate>
+    if (!isOpen(poll) && !poll.draft) { body.innerHTML = '<div class="empty"><div class="big">🔒</div>Diese Umfrage ist geschlossen.</div>'; return; }
+    body.innerHTML = `${poll.draft ? '<div class="draft-note">👁️ <b>Vorschau</b> – so sehen die Raider die Umfrage. Absenden geht erst nach dem Veröffentlichen.</div>' : ''}<div class="poll-fill"><form class="card card-pad poll-form" data-form novalidate>
       ${qs.map((q, i) => `<div class="pq" data-q="${esc(q.id)}">
         <div class="pq-label">${i + 1}. ${esc(q.label)}${q.required ? ' <span class="req">*</span>' : ''}</div>
         ${inputHtml(q, draft[q.id])}
@@ -159,7 +178,7 @@ function renderPoll(root, pollId) {
         ${my ? '<button class="btn btn-ghost" type="button" data-cancel>Abbrechen</button>' : ''}
         <span class="hint">* Pflichtfrage · Deine Antworten sieht nur die Gildenleitung.</span>
       </div>
-    </form>`;
+    </form>${sideBox()}</div>`;
     const form = body.querySelector('[data-form]');
     form.addEventListener('input', () => { draft = readForm(form, qs); });
     form.addEventListener('change', () => { draft = readForm(form, qs); });
@@ -187,6 +206,7 @@ function renderPoll(root, pollId) {
     const chip = p => `<span class="abs-pill" style="--cls:${clsColor(p.klasse)}">${specImg(p, 16)}${esc(p.name)}</span>`;
     const nameOf = a => { const p = who(a); return p ? `<span style="color:${clsColor(p.klasse)};font-weight:600">${esc(p.name)}</span>` : `${esc(a.name)} <span class="muted">(Discord)</span>`; };
 
+    const pct = n => list.length ? `${Math.round(n / list.length * 100)} %` : '';
     const summary = q => {
       const vals = list.map(a => ({ a, v: a.answers?.[q.id] })).filter(x => !isEmpty(x.v));
       if (QTYPES[q.type]?.options) {
@@ -195,7 +215,7 @@ function renderPoll(root, pollId) {
         return counts.map(c => `<div class="ev-opt">
           <span class="ev-o">${esc(c.o)}</span>
           <div class="ev-bar"><span style="width:${c.who.length / max * 100}%"></span></div>
-          <span class="ev-n">${c.who.length}</span>
+          <span class="ev-n">${c.who.length}<small>${pct(c.who.length)}</small></span>
           <div class="ev-who">${c.who.map(nameOf).join(', ')}</div>
         </div>`).join('');
       }
@@ -208,7 +228,7 @@ function renderPoll(root, pollId) {
         return counts.map(x => `<div class="ev-opt" style="--cls:${x.c.color}">
           <span class="ev-o ev-cls"><img src="${classIconUrl(x.k)}" alt="">${esc(x.c.name)}${x.need ? '<em class="ev-need">Gesucht</em>' : ''}</span>
           <div class="ev-bar"><span style="width:${x.who.length / max * 100}%;background:${x.c.color}"></span></div>
-          <span class="ev-n">${x.who.length}</span>
+          <span class="ev-n">${x.who.length}<small>${pct(x.who.length)}</small></span>
           <div class="ev-who">${x.who.length ? x.who.map(nameOf).join(', ') : '<span class="muted">noch niemand</span>'}</div>
         </div>`).join('');
       }
@@ -218,7 +238,8 @@ function renderPoll(root, pollId) {
         const steps = Array.from({ length: q.max || 5 }, (_, i) => i + 1);
         const max = Math.max(1, ...steps.map(s => nums.filter(n => n === s).length));
         return `<div class="ev-avg">Ø <b>${avg ? avg.toLocaleString('de-AT', { maximumFractionDigits: 1 }) : '–'}</b> / ${q.max || 5}</div>
-          <div class="ev-scale">${steps.map(s => { const n = nums.filter(x => x === s).length; return `<div class="ev-col" title="${n}× ${s}"><span style="height:${n / max * 100}%"></span><small>${s}</small></div>`; }).join('')}</div>`;
+          <div class="ev-scale">${steps.map(s => { const n = nums.filter(x => x === s).length; return `<div class="ev-col" title="${n}× ${s}"><b>${n || ''}</b><span style="height:${n / max * 100}%"></span><small>${s}</small></div>`; }).join('')}</div>
+          ${q.low || q.high ? `<div class="ev-ends"><span>${esc(q.low || '')}</span><span>${esc(q.high || '')}</span></div>` : ''}`;
       }
       return vals.length ? `<div class="ev-texts">${vals.map(x => `<div class="ev-text"><div>${nameOf(x.a)}</div><p>${esc(x.v).replace(/\n/g, '<br>')}</p></div>`).join('')}</div>` : '<span class="muted">Noch keine Antworten.</span>';
     };
@@ -273,8 +294,9 @@ function renderPoll(root, pollId) {
 // ── Eingabefelder ────────────────────────────────────────────
 function inputHtml(q, v) {
   const n = `q_${q.id}`;
-  if (q.type === 'single') return `<div class="pq-opts">${q.options.map(o => `<label class="pq-opt"><input type="radio" name="${n}" value="${esc(o)}" ${v === o ? 'checked' : ''}> <span>${esc(o)}</span></label>`).join('')}</div>`;
-  if (q.type === 'multi') return `<div class="pq-opts">${q.options.map(o => `<label class="pq-opt"><input type="checkbox" name="${n}" value="${esc(o)}" ${Array.isArray(v) && v.includes(o) ? 'checked' : ''}> <span>${esc(o)}</span></label>`).join('')}</div>`;
+  // Antworten als Kacheln mit eigenem Kreis (Einfachauswahl) bzw. Haken (Mehrfachauswahl)
+  if (q.type === 'single') return `<div class="pq-opts">${q.options.map(o => `<label class="pq-opt"><input type="radio" name="${n}" value="${esc(o)}" ${v === o ? 'checked' : ''}><i class="pq-mark round"></i><span>${esc(o)}</span></label>`).join('')}</div>`;
+  if (q.type === 'multi') return `<div class="pq-opts">${q.options.map(o => `<label class="pq-opt"><input type="checkbox" name="${n}" value="${esc(o)}" ${Array.isArray(v) && v.includes(o) ? 'checked' : ''}><i class="pq-mark"></i><span>${esc(o)}</span></label>`).join('')}</div><p class="hint" style="margin-top:6px">Mehrere Antworten möglich.</p>`;
   if (q.type === 'reroll') {   // Klassen mit Icon zum Anklicken (q.one = nur eine)
     const sel = [].concat(v || []), need = q.need || [];
     // gesuchte Klassen zuerst, mit Abzeichen
@@ -285,7 +307,9 @@ function inputHtml(q, v) {
   if (q.type === 'longtext') return `<textarea class="textarea" name="${n}" rows="4" maxlength="2000">${esc(v || '')}</textarea>`;
   if (q.type === 'scale') {
     const max = q.max || 5;
-    return `<div class="pq-scale">${q.low ? `<span class="muted">${esc(q.low)}</span>` : ''}${Array.from({ length: max }, (_, i) => i + 1).map(s => `<label class="pq-step"><input type="radio" name="${n}" value="${s}" ${Number(v) === s ? 'checked' : ''}><span>${s}</span></label>`).join('')}${q.high ? `<span class="muted">${esc(q.high)}</span>` : ''}</div>`;
+    // große Zahlenknöpfe, darunter die Beschriftung der Enden
+    return `<div class="pq-scale" style="--n:${max}">${Array.from({ length: max }, (_, i) => i + 1).map(s => `<label class="pq-step"><input type="radio" name="${n}" value="${s}" ${Number(v) === s ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div>
+      ${q.low || q.high ? `<div class="pq-scale-ends"><span>${esc(q.low || '')}</span><span>${esc(q.high || '')}</span></div>` : ''}`;
   }
   return `<input class="input" name="${n}" maxlength="300" value="${esc(v || '')}">`;
 }
@@ -306,7 +330,9 @@ export function editPoll(poll, answerCount = 0) {
   const p = poll ? structuredClone(poll) : { title: '', desc: '', open: true, questions: [{ id: newId(), type: 'single', label: '', options: ['Ja', 'Nein'], required: true }] };
   const body = h(`<div class="poll-edit">
     <div class="field"><label>Titel</label><input class="input" data-title value="${esc(p.title)}" placeholder="z. B. Raidtage Season 3"></div>
-    <div class="field" style="margin-top:10px"><label>Beschreibung (optional)</label><textarea class="textarea" rows="2" data-desc>${esc(p.desc || '')}</textarea></div>
+    <div class="field" style="margin-top:10px"><label>Beschreibung (optional)</label><textarea class="textarea pe-desc" rows="2" data-desc>${esc(p.desc || '')}</textarea></div>
+    <div class="field pe-ends" style="margin-top:10px"><label>Endet am <span class="muted">(optional – danach schließt sie sich automatisch, Khadgar erinnert am letzten Tag)</span></label>
+      <div class="pe-ends-row"><input class="input" type="date" data-ends min="${todayIso()}" value="${esc(p.ends || '')}"><button type="button" class="btn btn-ghost btn-sm" data-ends-clear>Kein Enddatum</button></div></div>
     ${answerCount ? `<p class="hint" style="margin-top:10px;color:var(--gold)">Es gibt schon ${answerCount} Antworten. Fragen umbenennen ist kein Problem – Antwortmöglichkeiten ändern kann alte Antworten unpassend machen.</p>` : ''}
     <div class="pe-list" data-list></div>
     <button class="btn btn-ghost btn-sm" data-addq style="margin-top:10px">+ Frage hinzufügen</button>
@@ -316,6 +342,7 @@ export function editPoll(poll, answerCount = 0) {
   function sync() {
     p.title = body.querySelector('[data-title]').value;
     p.desc = body.querySelector('[data-desc]').value;
+    p.ends = body.querySelector('[data-ends]').value || '';
     list.querySelectorAll('[data-qi]').forEach(card => {
       const q = p.questions[Number(card.dataset.qi)];
       q.label = card.querySelector('[data-label]').value;
@@ -370,6 +397,7 @@ export function editPoll(poll, answerCount = 0) {
       card.querySelector('[data-rm]').onclick = () => { sync(); p.questions.splice(i, 1); drawQs(); };
     });
   }
+  body.querySelector('[data-ends-clear]').onclick = () => { body.querySelector('[data-ends]').value = ''; };
   body.querySelector('[data-addq]').onclick = () => { sync(); p.questions.push({ id: newId(), type: 'single', label: '', options: ['Option 1', 'Option 2'], required: false }); drawQs(); };
   drawQs();
 
@@ -385,7 +413,7 @@ export function editPoll(poll, answerCount = 0) {
       const qs = p.questions.filter(q => q.label.trim());
       if (!qs.length) { toast('Mindestens eine Frage', 'err'); return true; }
       if (qs.some(q => QTYPES[q.type]?.options && (q.options || []).length < 2)) { toast('Auswahlfragen brauchen mind. 2 Antworten', 'err'); return true; }
-      const data = { title: p.title.trim(), desc: p.desc.trim(), questions: qs.map(q => ({ ...q, label: q.label.trim() })) };
+      const data = { title: p.title.trim(), desc: p.desc.trim(), questions: qs.map(q => ({ ...q, label: q.label.trim() })), ends: p.ends || '' };
       const publish = !asDraft && (!poll || poll.draft);
       if (asDraft) {
         // Entwurf → Offi-Collection comps
