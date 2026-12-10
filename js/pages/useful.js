@@ -206,10 +206,13 @@ const BM_FIGHT = { castingpatchwerk: '1 Ziel', castingpatchwerk3: '3 Ziele', cas
 const BM_PAL = [['#7cb5ec', '#0d1520'], ['#8a8a96', '#111'], ['#90ed7d', '#0e1a0c'], ['#f7a35c', '#21130a'], ['#8085e9', '#0d0e22'], ['#f15c80', '#230a10'], ['#e4d354', '#1f1c08'], ['#2b908f', '#fff'], ['#f45b5b', '#230909'], ['#91e8e1', '#0b1d1c']];
 let bmLoading = null;
 // bm-charts.js braucht bm-utils.js davor; das Stylesheet muss absolut eingebunden werden (Skript sucht es sonst bei uns)
-const addScript = src => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+const addScript = (src, id) => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; if (id) sc.id = id; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
 const loadBm = () => bmLoading ||= (async () => {
   if (!document.getElementById('bm-chart-styles')) document.head.insertAdjacentHTML('beforeend', `<link id="bm-chart-styles" rel="stylesheet" href="${BM_BASE}css/bm-charts.css">`);
+  if (!document.getElementById('bm-tooltip-styles')) document.head.insertAdjacentHTML('beforeend', `<link id="bm-tooltip-styles" rel="stylesheet" href="${BM_BASE}css/bm-tooltips.css">`);
   await addScript(BM_BASE + 'js/bm-utils.js');
+  // bm-charts.js würde die Tooltips relativ (von unserer Seite) laden → 404. Mit derselben id vorher laden, dann überspringt es das.
+  await addScript(BM_BASE + 'js/bm-tooltips.js', 'bm-tooltip-javascript').catch(() => {});
   await addScript(BM_BASE + 'js/bm-charts.js');
 })().catch(e => { bmLoading = null; throw e; });
 
