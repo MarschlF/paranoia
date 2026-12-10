@@ -171,6 +171,7 @@ export function render(root, { params = [] } = {}) {
           if (!(await confirmModal('Bewerbung löschen?', `${a?.char || ''} wird endgültig entfernt.`))) return true;
           await store.remove('applications', id); toast('Gelöscht');
         } },
+        { label: 'Trial-Tracker', cls: 'btn-ghost', onClick: () => { location.hash = '#/trials/neu/' + encodeURIComponent(id); } },
         { label: 'Ins Roster übernehmen', cls: 'btn-primary', onClick: () => {
           const a = apps.find(x => x.id === id); if (!a) return;
           openPlayerForm(null, { name: a.char, charName: '', realm: a.realm, klasse: a.klasse, spec: a.spec, rolle: guessRole(a.klasse, a.spec), status: 'Rotation' });

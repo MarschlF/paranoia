@@ -74,6 +74,12 @@ function loadLocal() {
   if (!local.demoMeetingPlan) { local.comps = { ...(local.comps || {}), ...demoMeetingPlan() }; local.demoMeetingPlan = true; saveLocal(); }
   if (!local.presence) { local.presence = demoPresence(); saveLocal(); }
   if (!local.applications) { local.applications = demoApplications(); local.settings.main.recruit ||= { open: true, classes: ['Evoker', 'Priest', 'Shaman'], text: 'Vor allem Heiler und einen Augmentation-Evoker mit Mythic-Erfahrung.' }; saveLocal(); }
+  if (!local.demoTrials) {   // Offi → Trials (nur Demo)
+    local.applications.a4 ||= { char: 'Kaelyth', realm: 'Todeswache', klasse: 'Shaman', spec: 'Restoration', offspec: 'Elemental', discord: 'kaelyth', exp: '7/8M letztes Tier als Resto, davor CE mit <Ashen Vow>.',
+      why: 'Suche eine Gilde mit 2 Raidtagen und klarer Struktur.', logs: '', allDays: true, avail: '', other: '', consent: true, status: 'trial', at: new Date(Date.now() - 20 * 86400e3).toISOString() };
+    local.comps = { ...(local.comps || {}), ...demoTrials(local.settings?.main || {}) };
+    local.demoTrials = true; saveLocal();
+  }
   if (!local.vodsDemo) { local.vodsDemo = 1; if (!Object.keys(local.vods || {}).length) local.vods = demoVods(local.settings?.main || {}); saveLocal(); }
   // Ältere Demo-Daten auf Raids umstellen
   if (!local.raids) {
@@ -124,6 +130,38 @@ function demoReads() {
   });
   o['demo-drea'] = { name: 'Drea', reads: { 'entombed-sentinels': { at: at(30), v: 1 } } };   // Discord-Name ≠ Charakter → Offi ordnet zu
   return o;
+}
+/** Offi → Trials: zwei laufende Trials + Archiv (nur Demo) */
+function demoTrials(st) {
+  const wd = st.raidWeekdays?.length ? st.raidWeekdays : [3, 4];
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const past = [], d = new Date(); d.setDate(d.getDate() - 1);
+  while (past.length < 30) { if (wd.includes(d.getDay())) past.push(iso(d)); d.setDate(d.getDate() - 1); }
+  const next = (start, n) => { const out = [], x = new Date(start + 'T12:00:00'); while (out.length < n) { if (wd.includes(x.getDay())) out.push(iso(x)); x.setDate(x.getDate() + 1); } return out; };
+  const at = new Date().toISOString();
+  const O = { o1: 'Drea', o2: 'Marschl', demo: 'Demo-Offizier' };
+  const R = (dates, rows) => Object.fromEntries(rows.map(([i, uid, m, l, v, a, note = '']) => [`${dates[i]}__${uid}`, { date: dates[i], uid, by: O[uid], m, l, v, a, absent: false, note, log: '', at }]));
+  const k = next(past[3], 6), n = next(past[1], 6), v = next(past[24], 6), g = next(past[18], 6);
+  return {
+    trial__kaelyth: { kind: 'trial', char: 'Kaelyth', realm: 'Todeswache', klasse: 'Shaman', spec: 'Restoration', appId: 'a4', start: k[0], raids: 6, mentor: 'Drea', status: 'laeuft', extended: 0, by: 'Drea', created: at,
+      ratings: R(k, [
+        [0, 'o1', 3, 3, 4, 4, 'Erster Abend, etwas nervös. Spirit Link zu spät.'], [0, 'o2', 3, 3, 4, 4], [0, 'demo', 3, 4, 4, 4],
+        [1, 'o1', 4, 3, 4, 4], [1, 'o2', 3, 4, 5, 4, 'Konsumierbares alles da, Taktik gekannt.'], [1, 'demo', 4, 4, 4, 5],
+        [2, 'o1', 4, 4, 5, 4], [2, 'o2', 4, 4, 4, 5], [2, 'demo', 4, 5, 4, 4, 'Heal-Logs über Schnitt.'],
+        [3, 'o1', 5, 4, 5, 5, 'Bester Abend bisher, Callouts im Discord sauber.'], [3, 'o2', 4, 4, 5, 4],
+      ]) },
+    trial__nyxara: { kind: 'trial', char: 'Nyxara', realm: 'Blackmoore', klasse: 'DH', spec: 'Devourer', appId: '', start: n[0], raids: 6, mentor: 'Marschl', status: 'laeuft', extended: 0, by: 'Marschl', created: at,
+      ratings: R(n, [
+        [0, 'o1', 2, 4, 3, 3, 'Zweimal im Frontal gestorben.'], [0, 'o2', 2, 4, 2, 3, 'Keine Verzauberung auf den Ringen.'], [0, 'demo', 3, 4, 3, 3],
+        [1, 'o1', 3, 4, 4, 3], [1, 'o2', 3, 3, 4, 3],
+      ]) },
+    trial__velaris: { kind: 'trial', char: 'Velaris', realm: 'Todeswache', klasse: 'Mage', spec: 'Fire', appId: '', start: v[0], raids: 6, mentor: 'Marschl', status: 'uebernommen', extended: 0, by: 'Marschl', created: at,
+      decision: { result: 'uebernommen', text: 'Mechanisch stark, Logs konstant über Schnitt, passt menschlich super rein.', by: 'Marschl', at: new Date(Date.now() - 40 * 86400e3).toISOString() },
+      ratings: R(v, [[0, 'o1', 4, 4, 4, 4], [1, 'o2', 4, 5, 4, 4], [2, 'o1', 5, 4, 4, 5], [3, 'o2', 4, 5, 5, 4], [4, 'o1', 5, 5, 4, 4], [5, 'o2', 5, 5, 5, 4]]) },
+    trial__grimbold: { kind: 'trial', char: 'Grimbold', realm: 'Blackhand', klasse: 'Hunter', spec: 'Beast Mastery', appId: '', start: g[0], raids: 6, mentor: 'Drea', status: 'abgelehnt', extended: 0, by: 'Drea', created: at,
+      decision: { result: 'abgelehnt', text: 'Zu viele vermeidbare Tode, keine Verbesserung über drei Wochen. Zweimal ohne Abmeldung gefehlt.', by: 'Drea', at: new Date(Date.now() - 25 * 86400e3).toISOString() },
+      ratings: R(g, [[0, 'o1', 2, 3, 3, 3], [1, 'o2', 2, 3, 2, 3], [2, 'o1', 2, 2, 3, 2], [4, 'o2', 2, 3, 2, 2]]) },
+  };
 }
 /** Offi → Besprechungen: geplante Besprechung als Entwurf mit Tagesordnung (nur Demo) */
 function demoMeetingPlan() {

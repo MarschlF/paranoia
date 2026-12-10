@@ -25,6 +25,7 @@ import * as applications from './pages/applications.js';
 import * as legal from './pages/legal.js';
 import * as planning from './pages/planning.js';
 import * as meetings from './pages/meetings.js';
+import * as trials from './pages/trials.js';
 
 const ROUTES = {
   // access: public = alle · member = Raider auf dem Discord · officer = nur Offiziere
@@ -42,6 +43,7 @@ const ROUTES = {
   'logs':       { page: logs,     access: 'member' },
   'vods':       { page: vods,     access: 'officer' },
   'besprechungen': { page: meetings, access: 'officer' },   // Offi-Besprechungen (Archiv)
+  'trials':     { page: trials,   access: 'officer' },   // Trial-Tracker
 };
 
 const app = document.getElementById('app');
