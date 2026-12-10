@@ -14,8 +14,8 @@ const Q = {
   guide: [
     'Wissen ist die mächtigste Waffe. Gleich nach einem Flask.',
     '{boss} wartet nicht auf jene, die unvorbereitet kommen.',
-    'Ich habe tausend Bücher in Karazhan gelesen. Du schaffst diesen einen Guide.',
-    'Lies den Guide, bevor {boss} dich die Mechanik lehrt.',
+    'Ich habe tausend Bücher in Karazhan gelesen. Du schaffst diese eine Taktik.',
+    'Lies die Taktik, bevor {boss} dich die Mechanik lehrt.',
   ],
   guideChanged: [
     'Die Taktik für {boss} hat sich gewandelt. Lies erneut, Lehrling.',

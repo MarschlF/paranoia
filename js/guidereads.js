@@ -88,7 +88,7 @@ export function openReadStatus(boss, guide, allReads, players) {
         <div><div class="comp-section-title">Bestätigt (${okList.length})</div>
           ${okList.map(x => `<div class="side-row"><span>${chip(x.p)}</span><span class="muted">${fmt(x.at)}</span></div>`).join('') || '<span class="muted">Noch niemand.</span>'}</div>
       </div>
-      ${s.unmatched.length ? `<div class="rc-unknown" style="margin-top:18px"><div class="comp-section-title" style="margin-bottom:8px">Discord-Namen ohne Roster-Spieler – einmal zuordnen (gilt für alle Guides)</div>
+      ${s.unmatched.length ? `<div class="rc-unknown" style="margin-top:18px"><div class="comp-section-title" style="margin-bottom:8px">Discord-Namen ohne Roster-Spieler – einmal zuordnen (gilt für alle Taktiken)</div>
         ${s.unmatched.map(d => `<div class="rc-map"><span>${esc(d.name || d.id)}</span><select class="select" data-map="${esc(d.id)}"><option value="">– wählen –</option>${opts('')}</select></div>`).join('')}</div>` : ''}
       ${mapped.length ? `<details class="rc-unknown gr-mapped" style="margin-top:14px"><summary class="comp-section-title" style="cursor:pointer">Zuordnungen ändern (${mapped.length})</summary>
         <p class="hint" style="margin:6px 0 10px">Discord-Name → Roster-Spieler. Gilt auch für die Online-Anzeige. „Zuordnung entfernen“ = wieder automatisch über den Namen.</p>

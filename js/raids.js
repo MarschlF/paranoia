@@ -108,7 +108,7 @@ export function editBoss(boss, { raids = [], raidId = '', nextOrder = 1 } = {}) 
       <div class="field"><label>Kill-Datum</label><input class="input" type="date" name="killDate" value="${esc(b.killDate || '')}"></div>
       <div class="field"><label>Pulls</label><input class="input" type="number" min="0" name="pulls" value="${esc(b.pulls ?? '')}"></div>
       <div class="field"><label>Best Pull (% Boss-HP)</label><input class="input" type="number" step="0.1" min="0" max="100" name="bestPct" value="${esc(b.bestPct ?? '')}"></div>
-      <div class="field full"><label>Titelbild <span class="muted">(oben im Boss Guide)</span></label>
+      <div class="field full"><label>Titelbild <span class="muted">(oben in der Taktik)</span></label>
         <div class="cover-edit">
           <div class="cover-preview" data-preview><span>${boss ? 'Lade…' : 'Kein Titelbild'}</span></div>
           <div class="cover-actions">
@@ -140,7 +140,7 @@ export function editBoss(boss, { raids = [], raidId = '', nextOrder = 1 } = {}) 
 
   const actions = [{ label: 'Abbrechen' }];
   if (boss) actions.unshift({ label: 'Löschen', cls: 'btn-danger', onClick: async () => {
-    if (await confirmModal(`${boss.name} löschen?`, 'Der Boss wird aus Progress und Boss Guides entfernt.')) {
+    if (await confirmModal(`${boss.name} löschen?`, 'Der Boss wird aus Progress und Taktiken entfernt.')) {
       await store.remove('bosses', boss.id);
       if (coverOrig) await store.remove('bossCovers', boss.id).catch(() => {});
       toast('Gelöscht');

@@ -146,7 +146,7 @@ function demoMeetings() {
       decisions: ['Season 3 mit 2 Tanks und 4 Heilern starten', 'Lootverteilung bleibt beim Council', 'Erste Raidwoche Do bis 23:30'],
       todos: {
         t1: { text: 'Bench-Regel als Umfrage an alle Raider', who: 'Drea', due: day(3), done: false, o: 0 },
-        t2: { text: 'Boss Guides für die ersten zwei Bosse vorbereiten', who: 'Marschl', due: day(-1), done: false, o: 1 },
+        t2: { text: 'Taktiken für die ersten zwei Bosse vorbereiten', who: 'Marschl', due: day(-1), done: false, o: 1 },
         t3: { text: 'Trial-Feedback einholen', who: 'Demo-Offizier', due: day(5), done: true, doneBy: 'Demo-Offizier', doneAt: at, o: 2 },
       } },
     meeting__demo2: { kind: 'meeting', date: day(-16), title: 'Rückblick Season 2', who: ['Drea', 'Marschl'], by: 'Drea', created: at, updated: at,
@@ -176,7 +176,7 @@ Schön, dass du da bist. Hier das Wichtigste auf einen Blick.
 
 ### Vor dem Raid
 - Pflicht-Addons installiert (Liste rechts)
-- Boss Guide des Abends gelesen und bestätigt
+- Taktik des Abends gelesen und bestätigt
 - Flasks, Food und Pots dabei
 
 ### Loot

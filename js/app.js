@@ -34,7 +34,7 @@ const ROUTES = {
   'bewerben':   { page: apply,    access: 'public' },
   'bewerbungen':{ page: applications, access: 'officer' },
   'rechtliches':{ page: legal,    access: 'public' },
-  'guides':     { page: guides,   access: 'member' },
+  'taktiken':   { page: guides,   access: 'member' },   // Boss-Taktiken (intern weiter „guides“)
   'umfragen':   { page: polls,    access: 'member' },
   'nuetzliches':{ page: useful,   access: 'member' },
   'gear':       { page: gear,     access: 'officer' },
@@ -48,7 +48,7 @@ const app = document.getElementById('app');
 app.classList.add('compact');   // schmale Seitenköpfe überall (Home & Bewerben haben eigene Köpfe)
 let cleanup = null;
 
-const MOVED = { comp: 'planung/comp', rotation: 'planung/rotation', loot: 'planung/loot', vergleich: 'logs' };   // alte Links weiterleiten
+const MOVED = { comp: 'planung/comp', rotation: 'planung/rotation', loot: 'planung/loot', vergleich: 'logs', guides: 'taktiken' };   // alte Links weiterleiten
 function parseRoute() {
   let parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (MOVED[parts[0]]) {
@@ -106,7 +106,7 @@ function renderWall() {
         <div class="kh-wall-say">„${esc(wallQuote('member'))}“<span>– Khadgar</span></div>
         <h2>Interner Bereich</h2>
         ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
-        <p>Boss Guides, Logs, Umfragen und Nützliches sind nur für Mitglieder des Paranøia-Discords sichtbar.</p>
+        <p>Taktiken, Logs, Umfragen und Nützliches sind nur für Mitglieder des Paranøia-Discords sichtbar.</p>
         <button class="btn btn-discord btn-lg" data-login>
           ${DISCORD_SVG} Login mit Discord
         </button>
@@ -125,7 +125,7 @@ function renderOfficerWall() {
         <div class="kh-wall-say">„${esc(wallQuote('officer'))}“<span>– Khadgar</span></div>
         <h2>Offi-Bereich</h2>
         <p>Raidplanung, Gear, VoDs und Bewerbungen sind nur für Offiziere sichtbar.</p>
-        <a href="#/guides" class="btn btn-ghost">Zu den Boss Guides</a>
+        <a href="#/taktiken" class="btn btn-ghost">Zu den Taktiken</a>
       </div>
     </div>`));
 }
@@ -273,7 +273,7 @@ function watchGuideBadge(u) {
     link.querySelector('.ruf')?.remove(); if (n) link.insertAdjacentHTML('beforeend', RUF);
   };
   const box = document.getElementById('news-root');
-  if (!u?.member) { setBadge('guides', 0); setBadge('umfragen', 0); box.innerHTML = ''; return; }
+  if (!u?.member) { setBadge('taktiken', 0); setBadge('umfragen', 0); box.innerHTML = ''; return; }
   const st = { bosses: [], guides: {}, settings: {}, mine: null, polls: [], my: {} };
   const pollSubs = new Map();
 
@@ -281,7 +281,7 @@ function watchGuideBadge(u) {
     const guides = raidBosses(st.bosses, st.settings.currentRaid || '', st.settings)
       .filter(b => hasGuide(st.guides[b.id]) && !isRead(st.mine, b.id, st.guides[b.id]));
     const polls = st.polls.filter(p => isOpen(p) && st.my[p.id] === null);
-    setBadge('guides', guides.length); setBadge('umfragen', polls.length);
+    setBadge('taktiken', guides.length); setBadge('umfragen', polls.length);
 
     const route = location.hash;
     const hide = hidden();
@@ -289,7 +289,7 @@ function watchGuideBadge(u) {
       ...polls.map(p => ({ key: p.ends === todayIso() ? `poll:${p.id}:letzter-tag` : `poll:${p.id}`, type: 'poll', icon: '🗳️', kind: p.ends === todayIso() ? 'Umfrage endet heute' : 'Neue Umfrage', title: p.title, href: `#/umfragen/${encodeURIComponent(p.id)}`, cta: 'Ausfüllen' })),
       ...guides.map(b => {
         const g = st.guides[b.id], changed = st.mine?.reads?.[b.id];
-        return { key: `guide:${b.id}:${g.version || 1}`, type: changed ? 'guideChanged' : 'guide', vars: { boss: b.name }, icon: '📖', kind: changed ? 'Guide geändert' : 'Neuer Guide', title: b.name, href: `#/guides/${encodeURIComponent(b.id)}`, cta: changed ? 'Neu bestätigen' : 'Lesen' };
+        return { key: `guide:${b.id}:${g.version || 1}`, type: changed ? 'guideChanged' : 'guide', vars: { boss: b.name }, icon: '📖', kind: changed ? 'Taktik geändert' : 'Neue Taktik', title: b.name, href: `#/taktiken/${encodeURIComponent(b.id)}`, cta: changed ? 'Neu bestätigen' : 'Lesen' };
       }),
     ].filter(it => !hide.has(it.key) && route !== it.href);
     // Bestehende Popups stehen lassen (sonst bricht die Animation ab), nur neue einfügen / weggefallene entfernen

@@ -44,10 +44,10 @@ function renderOverview(root) {
       <div class="page-head">
         <div>
           <div class="eyebrow">Intern · Taktiken</div>
-          <h2 class="page-title">Boss Guides</h2>
+          <h2 class="page-title">Taktiken</h2>
           <p class="page-sub">Raid auswählen, um zu den Taktiken der einzelnen Bosse zu kommen.</p>
         </div>
-        <div class="page-actions">${auth.isOfficer ? '<button class="btn btn-ghost" data-template title="Aufbau, mit dem neue Guides starten">Guide-Vorlage</button><button class="btn btn-primary" data-newraid>+ Raid</button>' : ''}</div>
+        <div class="page-actions">${auth.isOfficer ? '<button class="btn btn-ghost" data-template title="Aufbau, mit dem neue Taktiken starten">Taktik-Vorlage</button><button class="btn btn-primary" data-newraid>+ Raid</button>' : ''}</div>
       </div>
       <div class="raid-grid" data-grid><div class="loading">Lade…</div></div>
     </div>`);
@@ -61,14 +61,14 @@ function renderOverview(root) {
     const raids = sortRaids(st.raids, st.settings);
     if (!raids.length) { grid.innerHTML = `<div class="empty">Noch keine Raids.${auth.isOfficer ? ' Über „+ Raid" anlegen.' : ''}</div>`; return; }
     grid.innerHTML = raidCardsHtml(raids, st.settings, {
-      href: r => `#/guides/raid/${encodeURIComponent(r.id)}`,
+      href: r => `#/taktiken/raid/${encodeURIComponent(r.id)}`,
       isOfficer: auth.isOfficer,
       meta: r => {
         const list = raidBosses(st.bosses, r.id, st.settings);
         const ready = list.filter(b => hasContent(st.guides[b.id])).length;
         const open = list.filter(b => hasGuide(st.guides[b.id]) && !isRead(st.mine, b.id, st.guides[b.id])).length;
         return {
-          line: list.length ? `${ready} von ${list.length} Guides fertig${open ? ` · ${open} ungelesen` : ''}` : 'Noch keine Bosse',
+          line: list.length ? `${ready} von ${list.length} Taktiken fertig${open ? ` · ${open} ungelesen` : ''}` : 'Noch keine Bosse',
           pct: list.length ? ready / list.length : null,
           badge: open ? RUF : '',
         };
@@ -87,7 +87,7 @@ function renderRaid(root, raidId) {
   const el = h(`
     <div class="container page">
       <div class="raid-detail-head">
-        <a href="#/guides" class="back-link" style="margin:0">← Alle Raids</a>
+        <a href="#/taktiken" class="back-link" style="margin:0">← Alle Raids</a>
         <div class="page-actions">${auth.isOfficer ? `
           <button class="btn btn-ghost btn-sm" data-editraid>Raid bearbeiten</button>
           <button class="btn btn-primary btn-sm" data-newboss>+ Boss</button>` : ''}</div>
@@ -108,7 +108,7 @@ function renderRaid(root, raidId) {
     const raid = st.raids.find(r => r.id === raidId);
     const list = raidBosses(st.bosses, raidId, st.settings);
     const ready = list.filter(b => hasContent(st.guides[b.id])).length;
-    el.querySelector('[data-banner]').innerHTML = raid ? raidBannerHtml(raid, st.settings, `${ready} von ${list.length} Guides fertig`) : '';
+    el.querySelector('[data-banner]').innerHTML = raid ? raidBannerHtml(raid, st.settings, `${ready} von ${list.length} Taktiken fertig`) : '';
     const grid = el.querySelector('[data-grid]');
     if (!list.length) { grid.innerHTML = `<div class="empty">Noch keine Bosse in diesem Raid.${auth.isOfficer ? ' Über „+ Boss" hinzufügen.' : ''}</div>`; return; }
     const anyCover = list.some(b => covers?.[b.id]);   // dann bekommen alle Karten einen Bildbereich (gleich hoch)
@@ -118,12 +118,12 @@ function renderRaid(root, raidId) {
       const read = ok && isRead(st.mine, b.id, g);
       const stat = auth.isOfficer && ok ? readStatus(b.id, g, st.reads, st.players) : null;
       const cv = covers?.[b.id];
-      return `<a class="card guide-card ${ok && !read ? 'unread' : ''} ${anyCover ? 'has-cover' : ''}" href="#/guides/${encodeURIComponent(b.id)}">
+      return `<a class="card guide-card ${ok && !read ? 'unread' : ''} ${anyCover ? 'has-cover' : ''}" href="#/taktiken/${encodeURIComponent(b.id)}">
         ${cv ? `<div class="gc-cover"><img src="${cv}" alt="" loading="lazy"></div>` : anyCover ? '<div class="gc-cover empty"><img src="assets/logo.webp" alt=""></div>' : ''}
         ${ok && !read ? `<div class="gc-ruf">${RUF}</div>` : ''}
         <div class="num">Boss ${i + 1}</div>
         <div class="nm">${esc(b.name)}</div>
-        <div class="meta">${ok ? (read ? '<span class="ready">✓ Gelesen</span>' : '<span class="unread-txt">Noch nicht bestätigt</span>') : 'Noch kein Guide'}${g?.quiz?.length ? ' <span class="muted">· Quiz</span>' : ''}</div>
+        <div class="meta">${ok ? (read ? '<span class="ready">✓ Gelesen</span>' : '<span class="unread-txt">Noch nicht bestätigt</span>') : 'Noch keine Taktik'}${g?.quiz?.length ? ' <span class="muted">· Quiz</span>' : ''}</div>
         ${stat ? `<button class="gr-pill ${stat.done === stat.total ? 'full' : ''}" data-status="${esc(b.id)}" title="Wer hat gelesen?">${stat.done}/${stat.total} gelesen</button>` : ''}
         ${auth.isOfficer ? `<button class="icon-btn gc-edit" data-edit-boss="${esc(b.id)}" title="Boss bearbeiten (Name, Titelbild, Löschen)">✎</button>` : ''}
       </a>`;
@@ -146,11 +146,11 @@ const hasContent = g => g && Object.values(g.sections || {}).some(t => t && t.tr
 function renderDetail(root, bossId) {
   const el = h(`
     <div class="container page">
-      <a href="#/guides" class="back-link" data-back>← Alle Guides</a>
+      <a href="#/taktiken" class="back-link" data-back>← Alle Taktiken</a>
       <div data-bossbanner></div>
       <div class="page-head">
         <div data-headtxt>
-          <div class="eyebrow" data-raid>Boss Guide</div>
+          <div class="eyebrow" data-raid>Taktik</div>
           <h2 class="page-title" data-title>–</h2>
         </div>
         <div class="page-actions">${auth.isOfficer ? '<button class="btn btn-ghost" data-cover title="Name, Reihenfolge, Titelbild, Löschen">✎ Boss</button><button class="btn btn-ghost hidden" data-status>Gelesen</button><button class="btn btn-ghost" data-edit>Bearbeiten</button>' : ''}</div>
@@ -203,8 +203,8 @@ function renderDetail(root, bossId) {
           <div class="qz-q">${i + 1}. ${esc(q.q)}</div>
           ${q.a.map((a, j) => `<label class="qz-a"><input type="radio" name="q${i}" value="${j}" ${answers[i] === j ? 'checked' : ''}> ${esc(a)}</label>`).join('')}
         </div>`).join('')}
-        ${wrong?.length ? `<p class="qz-msg">${wrong.length} Antwort${wrong.length > 1 ? 'en' : ''} falsch – schau nochmal in den Guide und versuch's erneut.</p>` : ''}
-        <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" data-submit>Antworten prüfen</button><button class="btn btn-ghost" data-cancel>Zurück zum Guide</button></div>`;
+        ${wrong?.length ? `<p class="qz-msg">${wrong.length} Antwort${wrong.length > 1 ? 'en' : ''} falsch – schau nochmal in die Taktik und versuch's erneut.</p>` : ''}
+        <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" data-submit>Antworten prüfen</button><button class="btn btn-ghost" data-cancel>Zurück zur Taktik</button></div>`;
       box.querySelectorAll('input[type=radio]').forEach(r => r.onchange = () => { answers[Number(r.name.slice(1))] = Number(r.value); });
       box.querySelector('[data-cancel]').onclick = () => { quizOpen = false; drawConfirm(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
       box.querySelector('[data-submit]').onclick = async () => {
@@ -216,8 +216,8 @@ function renderDetail(root, bossId) {
       return;
     }
     box.innerHTML = `
-      <div class="gr-title">${RUF} Bitte bestätigen, dass du den Guide gelesen hast</div>
-      ${old ? '<p class="hint" style="margin:-4px 0 10px">Der Guide wurde seit deiner letzten Bestätigung wichtig geändert.</p>' : ''}
+      <div class="gr-title">${RUF} Bitte bestätigen, dass du die Taktik gelesen hast</div>
+      ${old ? '<p class="hint" style="margin:-4px 0 10px">Die Taktik wurde seit deiner letzten Bestätigung wichtig geändert.</p>' : ''}
       <div class="gr-checks">
         <span class="${reachedEnd ? 'ok' : ''}">${reachedEnd ? '✓' : '○'} Bis zum Ende gelesen</span>
         <span class="${left === 0 ? 'ok' : ''}">${left === 0 ? '✓' : '○'} ${left === 0 ? `Mindestens ${MIN_SECONDS} Sekunden` : `Noch ${left} s`}</span>
@@ -239,15 +239,15 @@ function renderDetail(root, bossId) {
   const draw = () => {
     el.querySelector('[data-title]').textContent = boss?.name || bossId;
     const raid = raids.find(r => r.id === boss?.raidId);
-    el.querySelector('[data-raid]').textContent = raid ? `Boss Guide · ${raid.name}` : 'Boss Guide';
+    el.querySelector('[data-raid]').textContent = raid ? `Taktik · ${raid.name}` : 'Taktik';
     // Titelbild: Banner mit Bossname – dann entfällt der Titel darunter
     el.querySelector('[data-bossbanner]').innerHTML = cover ? `<div class="raid-banner boss-banner">
         <img src="${cover}" alt="">
-        <div class="raid-banner-text"><div class="eyebrow">${esc(raid ? `Boss Guide · ${raid.name}` : 'Boss Guide')}</div><h2 class="page-title">${esc(boss?.name || bossId)}</h2></div>
+        <div class="raid-banner-text"><div class="eyebrow">${esc(raid ? `Taktik · ${raid.name}` : 'Taktik')}</div><h2 class="page-title">${esc(boss?.name || bossId)}</h2></div>
       </div>` : '';
     el.querySelector('[data-headtxt]').classList.toggle('hidden', !!cover);
     const back = el.querySelector('[data-back]');
-    if (raid) { back.href = `#/guides/raid/${encodeURIComponent(raid.id)}`; back.textContent = `← ${raid.name}`; }
+    if (raid) { back.href = `#/taktiken/raid/${encodeURIComponent(raid.id)}`; back.textContent = `← ${raid.name}`; }
     const sec = guide?.sections || {};
     el.querySelector('[data-tabs]').innerHTML = SECTIONS.map(([k, l]) =>
       `<button class="guide-tab ${tab === k ? 'active' : ''}" data-tab="${k}">${l}</button>`).join('');
@@ -296,11 +296,11 @@ function editGuide(bossId, boss, guide, images = [], template = null) {
   let imgs = images.map(x => ({ ...x }));
   const body = h(`
     <div>
-      ${useTpl ? '<div class="tpl-note">📋 Vorlage eingefügt – einfach ausfüllen. Leere Abschnitte bleiben im Guide unsichtbar.</div>' : ''}
+      ${useTpl ? '<div class="tpl-note">📋 Vorlage eingefügt – einfach ausfüllen. Leere Abschnitte bleiben in der Taktik unsichtbar.</div>' : ''}
       <p class="hint" style="margin-bottom:14px">Formatierung: <code>### Überschrift</code> · <code>- Aufzählung</code> · <code>**fett**</code> · <code>&gt; Hinweis-Box</code></p>
       <div class="form-grid">
         ${SECTIONS.map(([k, l]) => `<div class="field full"><label>${l}</label><textarea class="textarea" name="${k}">${esc(sec[k] || '')}</textarea></div>`).join('')}
-        <div class="field full"><label>Bilder <span class="muted">(bis zu ${MAX_IMAGES}, z. B. Positionen – erscheinen rechts neben dem Guide)</span></label>
+        <div class="field full"><label>Bilder <span class="muted">(bis zu ${MAX_IMAGES}, z. B. Positionen – erscheinen rechts neben der Taktik)</span></label>
           <div class="gimg-edit" data-imgs></div>
         </div>
         <div class="field full"><label>Bild-Link <span class="muted">(optional, falls das Bild schon online liegt)</span></label><input class="input" name="imageUrl" value="${esc(guide?.imageUrl || '')}"></div>
@@ -340,7 +340,7 @@ function editGuide(bossId, boss, guide, images = [], template = null) {
   drawImgs();
 
   openModal({
-    title: `Guide: ${boss?.name || bossId}`, body, wide: true,
+    title: `Taktik: ${boss?.name || bossId}`, body, wide: true,
     actions: [{ label: 'Abbrechen' }, { label: 'Speichern', cls: 'btn-primary', onClick: async () => {
       const v = n => body.querySelector(`[name=${n}]`).value;
       let quiz;
@@ -358,7 +358,7 @@ function editGuide(bossId, boss, guide, images = [], template = null) {
         if (imgs.length) await store.set('guideImages', bossId, { imgs: imgs.map(x => ({ src: x.src, caption: (x.caption || '').trim().slice(0, 120) })) });
         else await store.remove('guideImages', bossId);
       }
-      toast('Guide gespeichert');
+      toast('Taktik gespeichert');
     } }],
   });
 }
@@ -367,13 +367,13 @@ function editGuide(bossId, boss, guide, images = [], template = null) {
 function editTemplate(tpl = {}) {
   const body = h(`
     <div>
-      <p class="hint" style="margin-bottom:14px">Mit diesem Aufbau startet jeder <b>neue</b> Guide. Bestehende Guides bleiben unverändert. Leere Abschnitte = leeres Feld.</p>
+      <p class="hint" style="margin-bottom:14px">Mit diesem Aufbau startet jede <b>neue</b> Taktik. Bestehende Taktiken bleiben unverändert. Leere Abschnitte = leeres Feld.</p>
       <div class="form-grid">
         ${SECTIONS.map(([k, l]) => `<div class="field full"><label>${l}</label><textarea class="textarea" name="${k}" rows="5">${esc(tpl?.[k] || '')}</textarea></div>`).join('')}
       </div>
     </div>`);
   openModal({
-    title: 'Guide-Vorlage', body, wide: true,
+    title: 'Taktik-Vorlage', body, wide: true,
     actions: [{ label: 'Abbrechen' }, { label: 'Speichern', cls: 'btn-primary', onClick: async () => {
       await store.set('settings', 'main', { guideTemplate: Object.fromEntries(SECTIONS.map(([k]) => [k, body.querySelector(`[name=${k}]`).value])) });
       toast('Vorlage gespeichert');

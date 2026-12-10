@@ -249,7 +249,7 @@ function renderPoll(root, pollId) {
         <div class="gr-head"><b>${list.length}</b> Antworten · ${doneIds.size} von ${active.length} aktiven Spielern</div>
         <div class="progress-track" style="margin:10px 0 14px"><div class="progress-fill" style="width:${active.length ? doneIds.size / active.length * 100 : 0}%"></div></div>
         ${missing.length ? `<div class="comp-section-title">Fehlt noch (${missing.length})</div><div class="abs-claims">${missing.map(chip).join('')}</div>` : '<span class="abs-all">Alle aktiven Spieler haben teilgenommen ✓</span>'}
-        ${(() => { const un = list.filter(a => !who(a)); return un.length ? `<div class="rc-unknown" style="margin-top:14px"><div class="comp-section-title" style="margin-bottom:8px">Discord-Namen ohne Roster-Spieler – einmal zuordnen (gilt auch für Guides)</div>
+        ${(() => { const un = list.filter(a => !who(a)); return un.length ? `<div class="rc-unknown" style="margin-top:14px"><div class="comp-section-title" style="margin-bottom:8px">Discord-Namen ohne Roster-Spieler – einmal zuordnen (gilt auch für Taktiken)</div>
           ${un.map(a => `<div class="rc-map"><span>${esc(a.name)}</span><select class="select" data-map="${esc(a.uid)}"><option value="">– wählen –</option>${sortPlayers(active).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>`).join('')}</div>` : ''; })()}
         <div style="margin-top:14px"><button class="btn btn-ghost btn-sm" data-csv>Als CSV herunterladen</button></div>
       </div>

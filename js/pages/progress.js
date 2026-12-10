@@ -153,7 +153,7 @@ function editSettings(s, raids, bosses) {
     <div class="form-grid">
       <div class="field full"><label>Aktueller Raid</label>
         <select class="select" name="currentRaid">${sortRaids(raids, s).map(r => `<option value="${esc(r.id)}" ${r.id === s.currentRaid ? 'selected' : ''}>${esc(r.name)}${r.season ? ` · ${esc(r.season)}` : ''}</option>`).join('')}</select>
-        <span class="hint">Neue Season? Einfach über „+ Raid“ anlegen – dort Season-Start/-Ende eintragen und „Als aktuellen Raid setzen“ anhaken, dann stellt sich alles automatisch um. Alte Raids und ihre Guides bleiben erhalten.</span>
+        <span class="hint">Neue Season? Einfach über „+ Raid“ anlegen – dort Season-Start/-Ende eintragen und „Als aktuellen Raid setzen“ anhaken, dann stellt sich alles automatisch um. Alte Raids und ihre Taktiken bleiben erhalten.</span>
       </div>
       <div class="field"><label>Season-Start</label><input class="input" type="date" name="startDate" value="${esc(s.startDate || '')}"></div>
       <div class="field"><label>Season-Ende</label><input class="input" type="date" name="endDate" value="${esc(s.endDate || '')}"></div>
